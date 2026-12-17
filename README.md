@@ -1,123 +1,209 @@
 # Vanishing Act
 
 Disappear from your video call on cue. Make a hand sign on camera and you vanish in a
-puff of smoke: Zoom (or Meet, Teams, anything that takes a camera) sees only your live
-room. Make the sign again and you pop back.
+puff of smoke: the people on your call see only your room. Make the sign again and you
+pop back.
 
-```
-laptop camera → hand sign + person detection → live background fill + disappearing effect → OBS Virtual Camera → your call
-```
+Works with Zoom, Google Meet, Microsoft Teams, FaceTime, or anything else that lets you
+pick a camera. Everything runs on your own computer: no video is uploaded anywhere.
 
-**The sign:** index and middle fingers of both hands out together (ring and pinky
-curled), hands crossed into a "+". Hold it for about a third of a second.
+**You don't need to know how to code.** Follow the steps below in order. Setup takes
+about 15 minutes, and you only do it once.
 
-**Effects:** a cel-shaded smoke poof today. More ways to disappear are planned.
+---
 
-## One-time setup
+## What you need
 
-1. **Approve OBS's virtual camera** (needed once; macOS blocks it until you do):
-   1. Open OBS, click **Start Virtual Camera** (bottom right).
-   2. Open **System Settings → General → Login Items & Extensions → Camera Extensions**
-      and turn on **OBS Virtual Camera**.
-   3. Back in OBS, click **Stop Virtual Camera** and quit OBS. (If the app still can't
-      find the virtual camera, restart the Mac once.)
-2. Python environment and models: run `./setup.sh` once (needs Python 3.12 from Homebrew).
+- A **Mac with Apple silicon** (M1, M2, M3, M4 or newer) running **macOS 15 Sequoia or newer**.
+  Not sure? Click the Apple menu (top-left corner) → **About This Mac**: it should say "Chip: Apple M…" and
+  "macOS Sequoia" (or a later version).
+  Windows, Linux and older Intel Macs are not supported yet.
+- A camera (the one built into your Mac is fine).
+- An internet connection for setup. After that, the app works offline.
 
-## Use it
+---
 
-```bash
-./run.sh
-```
+## Setup (one time only)
 
-1. A preview window opens (mirrored, like a selfie view, with status text that Zoom
-   does **not** see).
-2. **Capture the background:** lean or step out of frame for about a second. Or, if
-   that's awkward, shift slowly side to side until the "Background %" message goes away.
-3. In Zoom: **Settings → Video → Camera → OBS Virtual Camera**. Turn off Zoom's own
-   virtual background/blur.
-4. **The sign:** index + middle fingers of both hands out together (ring and pinky
-   curled), hands crossed into a "+". Hold it for about a third of a second → poof.
-   Release, make it again to come back. Raising your hands while vanished is fine: the
-   room around them stays matched, and fingertips the person detector misses vanish too.
+### Step 1: Install Python
 
-Keys in the preview window: **Q** quit · **V** toggle manually · **F** static/live background · **B** re-learn the
-background · **D** debug overlay (hand skeleton and why a sign does or doesn't count) ·
-**M** mirror preview · **G** lighting correction on/off · **S** save diagnostics
-(camera frames and numbers, into `diagnostics/`, which git ignores).
+Python is the free program that Vanishing Act runs on.
 
-Useful options:
+1. Go to [python.org/downloads](https://www.python.org/downloads/) and click the yellow
+   **Download Python 3.…** button.
+2. Open the downloaded file and click through the installer (Continue, Agree, Install).
 
-| Option | What it does |
+> Already have Python 3.10 to 3.14? You can skip this step.
+
+### Step 2: Install OBS
+
+OBS is a free app that creates the "virtual camera" your video call will use.
+
+1. Go to [obsproject.com](https://obsproject.com) and click **macOS** to download it.
+2. Open the downloaded file and drag **OBS** into your **Applications** folder.
+
+### Step 3: Turn on the OBS virtual camera
+
+macOS blocks virtual cameras until you allow them. You do this once:
+
+1. Open **OBS** from your Applications folder. (If it shows a setup wizard, you can cancel it.
+   If macOS asks for camera or microphone access, click **Allow**.)
+2. Click **Start Virtual Camera** in the bottom-right corner of OBS.
+3. OBS or macOS will tell you the camera extension needs your approval. Open **System Settings → General →
+   Login Items & Extensions**, scroll to **Camera Extensions**, and turn on **OBS Virtual Camera**.
+4. Back in OBS, click **Stop Virtual Camera**, then quit OBS (**OBS → Quit OBS**).
+
+You won't need to open OBS again. Vanishing Act uses its virtual camera by itself.
+
+### Step 4: Download Vanishing Act
+
+1. At the top of this page, click the green **Code** button, then **Download ZIP**.
+2. Open your **Downloads** folder. If you see `vanishing-act-main.zip`, double-click it to unzip it.
+   You should now have a folder called **vanishing-act-main**.
+
+> Tip: you can move this folder anywhere you like (for example, into Documents). Just
+> remember where it is.
+
+### Step 5: Run the setup
+
+This step uses **Terminal**, a built-in Mac app for typing commands. You won't need to type
+any commands yourself: you'll drag files into it.
+
+1. Open **Terminal**: press **⌘ Command + Space**, type `Terminal`, and press **Return**.
+2. Open the **vanishing-act-main** folder in Finder and drag the file **setup.sh** onto the
+   Terminal window. Its location appears in Terminal.
+3. Click on the Terminal window and press **Return**.
+4. Wait a few minutes while it downloads what it needs. When it's finished you'll see
+   **Setup done.**
+
+If you see **Setup stopped** instead, it tells you what's wrong. See
+[Troubleshooting](#troubleshooting) below.
+
+---
+
+## Using Vanishing Act
+
+### Start the app
+
+1. Open **Terminal** (⌘ Command + Space, type `Terminal`, Return).
+2. Drag the file **run.sh** from the vanishing-act-main folder onto the Terminal window, then
+   press **Return**.
+3. The first time, macOS asks whether **Terminal** may use the camera. Click **Allow**.
+   (If the app stops right after, just start it again.)
+
+A preview window opens showing what your call will see. The text on top of it is only for
+you: the people on your call don't see it.
+
+### Teach it your room
+
+The app needs one look at your room without you in it. When you see
+**"Background …% - step out of frame"**, lean or step out of view for about a second. (If
+that's awkward, slowly shift side to side until the message goes away.)
+
+### Pick the camera in your video call
+
+In your video app's settings, change the camera to **OBS Virtual Camera**:
+
+- **Zoom:** Settings → Video → Camera
+- **Google Meet:** Settings (gear icon) → Video → Camera
+- **Microsoft Teams:** Settings → Devices → Camera
+- **FaceTime:** Video menu (top of the screen) → OBS Virtual Camera
+
+Also turn **off** your video app's own background blur or virtual background.
+
+### Vanish and come back
+
+**The sign:** with both hands, hold out your index and middle fingers together (curl your
+ring and pinky fingers), then cross your hands into a **+** shape. Hold it for about a
+third of a second. **Poof**, you're gone.
+
+To come back, lower your hands and make the sign again.
+
+While you're vanished you can raise your hands to make the sign: they stay hidden too.
+
+### Keyboard shortcuts
+
+Click the preview window first, then press:
+
+| Key | What it does |
 | --- | --- |
-| `--debug` | start with the debug overlay on |
-| `--static-bg` | while vanished, show a still picture of the empty room instead of the live room |
-| `--hold 0.5` | require holding the sign longer (fewer accidental triggers) |
-| `--no-vcam` | preview only, no virtual camera (try the detection without Zoom) |
-| `--camera 1` | use a different camera |
-| `--track-camera` | **experimental**: follow small camera bumps and slow pans |
-| `--record out.mp4` | also save what Zoom sees |
+| **Q** | Quit |
+| **V** | Vanish or come back without the hand sign |
+| **B** | Re-learn the room (do this if you moved your laptop or the room changed) |
+| **F** | Switch between a live room and a still picture of the room while you're vanished |
+| **M** | Mirror the preview |
+| **D** | Show what the app sees of your hands (helpful if the sign isn't working) |
+| **G** | Turn lighting correction on or off |
 
-## How "live" works
+### Stop the app
 
-Everything you're not covering is the real, live camera. The area behind you comes from
-the background snapshot, brightened or dimmed to match the room's current lighting, and
-any part of the room you've uncovered recently uses its latest live view. So lamps, daylight
-changes and people walking behind you all look right; something that changes *exactly
-behind where you sit* while you're vanished won't show until you move.
+Press **Q** in the preview window (or close the Terminal window). Then switch your video call
+back to your normal camera.
 
-### Static background
+### Next time
 
-With `--static-bg` (or **F** in the preview), the moment you vanish the app freezes the
-picture of the empty room and sends that same still until you reappear. Nothing behind you
-can give you away (no edges around raised hands, no lighting shifts), but the room no
-longer moves: a lamp switched on or someone walking past won't show. Reappearing goes
-back to the live camera under the smoke.
+Just do [Start the app](#start-the-app) again. No setup needed.
 
-## Camera movement
+### Optional settings
 
-The app is designed for a still camera. Built in so far:
+You can add a setting when you start the app: drag **run.sh** onto Terminal, type a space
+and the setting, then press Return. For example `…/run.sh --static-bg`.
 
-- Background re-captures itself whenever you leave the frame, so after moving the laptop,
-  just step out for a second (or press **B**).
-- `--track-camera` (experimental) follows small movements while you're in frame; newly
-  revealed areas fill in as they're seen.
+| Setting | What it does |
+| --- | --- |
+| `--static-bg` | While you're vanished, show a still photo of your room instead of the live room. Nothing moving behind you can give you away, but nothing in the room moves either. |
+| `--hold 0.5` | You have to hold the sign longer before it works (fewer accidents). |
+| `--camera 1` | Use a different camera, such as an external webcam. Try `1`, `2`, … |
+| `--no-vcam` | Just the preview, without sending video to your call. Good for practising. |
+| `--record myvideo.mp4` | Also save what your call sees to a video file. |
 
-## Tuning the sign
+---
 
-If the sign isn't detected (or triggers by accident), run with `--debug`. The overlay
-shows each check with an **X** when it fails. Thresholds live in `SignConfig` in
-`vanishing_act/sign.py`.
+## Tips for the best results
 
-## Testing
+- Keep your laptop or camera **still**. If you move it, press **B** and step out of view for a second.
+- A **steady, well-lit room** works best.
+- If something changes directly behind you while you're vanished, it may not show up until
+  you move. Press **B** to refresh.
 
-Everything runs offline on synthetic data; no camera needed.
+---
 
-```bash
-.venv/bin/python tests/test_core.py        # sign detection, background model, raised hands (~1 min)
-.venv/bin/python tests/test_robustness.py  # five randomized scenes, hand features off vs on (~35 s)
-.venv/bin/python tests/scenes.py 24        # the full randomized batch (slow: ~20 s per scene)
-```
+## Troubleshooting
 
-`tests/scenes.py` builds random scenes so the fill is checked on rooms, cameras and hands unlike
-any one setup: dark, mid or bright rooms with random furniture and texture; 640x480, 720p or 1080p;
-one or two moving hands whose landmarks lag up to 300 ms; fingertips the person detector misses;
-something wrong in the background snapshot; auto-exposure that wobbles or jumps; the hands' own
-bounce light or shadow (up to 30%); sensor noise and camera tone curves. Each scene runs with and
-without the hand features (raised-hand snapshot re-sync and hand-landmark cover) and reports the
-error around the hands, missed fingertips that still show, the fill after the hands come down, and
-whether any of the hands' light got baked into the snapshot. `--set NAME=VALUE` overrides a constant
-in `vanishing_act/background.py` for parameter sweeps.
+**Setup says Python is not installed.**
+Do [Step 1](#step-1-install-python), then close Terminal, open it again, and repeat Step 5.
 
-![Synthetic test scenes: camera, vanished output without and with the hand features](docs/images/raised-hands.jpg)
+**Setup says it couldn't download or install something.**
+Check your internet connection and run Step 5 again. It picks up where it left off.
 
-Rebuild this image with `.venv/bin/python tests/make_readme_images.py`.
+**"permission denied" when I drag in setup.sh or run.sh.**
+In Terminal, type `bash ` (with a space after it), drag the file in, and press Return.
 
-What the batch shows, and its known limits:
+**"Could not open camera".**
+Open **System Settings → Privacy & Security → Camera** and turn on **Terminal**. Then quit
+Terminal (⌘ Command + Q), open it again, and start the app.
 
-- No lighting is baked into the snapshot in any scene, and the settings are not on a knife edge:
-  halving or doubling each one changes typical results by under one level.
-- A very strong shadow or bounce from the hands (around 30%) is not fully reproduced in the area
-  the hand cover fills, so the fill right around the hand can be a few levels off.
-- A wrong snapshot directly behind your body, which the camera never sees clearly, cannot be
-  repaired while you sit there: step out of frame or press **B**.
-- With hand landmarks lagging a fast-moving hand, a fingertip can still flash briefly.
+**"Could not start the virtual camera".**
+Redo [Step 3](#step-3-turn-on-the-obs-virtual-camera). Make sure OBS itself is not running while you
+use Vanishing Act. If it still doesn't work, restart your Mac once.
+
+**I don't see "OBS Virtual Camera" in my video app.**
+Start Vanishing Act first, then quit and reopen your video app so it notices the new camera.
+
+**The hand sign doesn't work, or it triggers by accident.**
+Press **D** to see what the app sees: each check that fails is marked with an **X**. Make sure
+both hands are fully in view and the room is well lit. If it triggers by accident, start with
+`--hold 0.5`.
+
+**My call shows the wrong room, or there are smudges where I was sitting.**
+Press **B**, then step out of view for a second so the app re-learns your room.
+
+**"Vanishing Act is not set up yet".**
+Run [Step 5](#step-5-run-the-setup) first.
+
+---
+
+## For developers
+
+Technical notes, every command-line option, and the test suite are in
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
