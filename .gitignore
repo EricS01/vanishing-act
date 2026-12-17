@@ -1,0 +1,12 @@
+# Local environment and downloaded models (./setup.sh recreates them)
+.venv/
+models/
+__pycache__/
+*.pyc
+
+# Personal material: camera frames saved with S, recordings, working notes
+diagnostics/
+*.mp4
+HANDOFF.md
+
+.DS_Store
