@@ -43,7 +43,9 @@ EDGE_Q = 4               # edge matching works at 1/4 resolution...
 EDGE_MATCH_AT = 0.8      # ...measured where the vanish mask is below this (still room, inside the padding)...
 EDGE_OUTLIER = (0.12, 0.25)  # ...ignoring spots whose log ratio is this far off the edge around them (fully past
                              # the second): lighting changes smoothly along the edge, a leftover object does not
-EDGE_LOCAL = 0.06            # ...where "around them" is a Gaussian of this x the width
+EDGE_LOCAL = 0.06            # ...where "around them" is a Gaussian of this x the width...
+EDGE_MAX_LIGHT = (0.25, 0.4)  # ...and spots off the exposure-matched snapshot by more than this log ratio (~28%,
+                              # fully past ~49%): that is wrong content (an object left in it), not lighting
 REF_REFRESH_BANDS = 30  # snapshot clean-up runs on 1/30 of the rows per frame (whole image each second)
 FIT_SAMPLES = 4000      # pixels used per frame to fit the exposure curve
 REFRESH_MIN_DIFF = 35.0  # snapshot clean-up: an object differs by at least this (live levels; lighting less)...
@@ -753,15 +755,22 @@ def _edge_weights(log_ratio: np.ndarray, band: np.ndarray, width_q: float) -> np
     Something wrong in the fill right at the edge (a leftover of an arm in the snapshot) makes a
     sharp, often coloured, local jump instead, and spreading that inward would tint or brighten the
     whole fill. So each spot is compared with the band around it (a robust local average, refined
-    once without the outliers) and faded out when it is far off.
+    once without the outliers) and faded out when it is far off. A spot far off the exposure-matched
+    snapshot outright is faded out too: when a big object fills most of the band, it is the local
+    average, and only this catches it.
     """
     if band.sum() < 10:
         return band
+    full = band
     lo, hi = EDGE_OUTLIER
     h, w_ = band.shape
     d = max(1, int(EDGE_LOCAL * width_q / 3))           # the local average is smooth: work 1/d smaller
     small = (max(1, w_ // d), max(1, h // d))
     sigma = max(0.8, EDGE_LOCAL * width_q / d)
+    big = _chan_max(np.abs(log_ratio))
+    band = band * np.clip((EDGE_MAX_LIGHT[1] - big) / (EDGE_MAX_LIGHT[1] - EDGE_MAX_LIGHT[0]), 0.0, 1.0)
+    if band.sum() < max(10.0, 0.2 * full.sum()):
+        band = full
     w = band
     for _ in range(2):
         num = cv2.resize(np.dstack([log_ratio * w[..., None], w]), small, interpolation=cv2.INTER_AREA)
@@ -769,7 +778,7 @@ def _edge_weights(log_ratio: np.ndarray, band: np.ndarray, width_q: float) -> np
         local = cv2.resize(num[..., :3] / (num[..., 3:] + 1e-6), (w_, h), interpolation=cv2.INTER_LINEAR)
         dev = _chan_max(np.abs(log_ratio - local))
         w = band * np.clip((hi - dev) / (hi - lo), 0.0, 1.0)
-    return w if w.sum() >= max(10.0, 0.2 * band.sum()) else band
+    return w if w.sum() >= max(10.0, 0.2 * full.sum()) else band
 
 
 def composite(frame: np.ndarray, background: np.ndarray, mask: np.ndarray) -> np.ndarray:

@@ -79,8 +79,36 @@ If the sign isn't detected (or triggers by accident), run with `--debug`. The ov
 shows each check with an **X** when it fails. Thresholds live in `SignConfig` in
 `vanishing_act/sign.py`.
 
-## Tests
+## Testing
+
+Everything runs offline on synthetic data; no camera needed.
 
 ```bash
-.venv/bin/python tests/test_core.py
+.venv/bin/python tests/test_core.py        # sign detection, background model, raised hands (~1 min)
+.venv/bin/python tests/test_robustness.py  # five randomized scenes, hand features off vs on (~35 s)
+.venv/bin/python tests/scenes.py 24        # the full randomized batch (slow: ~20 s per scene)
 ```
+
+`tests/scenes.py` builds random scenes so the fill is checked on rooms, cameras and hands unlike
+any one setup: dark, mid or bright rooms with random furniture and texture; 640x480, 720p or 1080p;
+one or two moving hands whose landmarks lag up to 300 ms; fingertips the person detector misses;
+something wrong in the background snapshot; auto-exposure that wobbles or jumps; the hands' own
+bounce light or shadow (up to 30%); sensor noise and camera tone curves. Each scene runs with and
+without the hand features (raised-hand snapshot re-sync and hand-landmark cover) and reports the
+error around the hands, missed fingertips that still show, the fill after the hands come down, and
+whether any of the hands' light got baked into the snapshot. `--set NAME=VALUE` overrides a constant
+in `vanishing_act/background.py` for parameter sweeps.
+
+![Synthetic test scenes: camera, vanished output without and with the hand features](docs/images/raised-hands.jpg)
+
+Rebuild this image with `.venv/bin/python tests/make_readme_images.py`.
+
+What the batch shows, and its known limits:
+
+- No lighting is baked into the snapshot in any scene, and the settings are not on a knife edge:
+  halving or doubling each one changes typical results by under one level.
+- A very strong shadow or bounce from the hands (around 30%) is not fully reproduced in the area
+  the hand cover fills, so the fill right around the hand can be a few levels off.
+- A wrong snapshot directly behind your body, which the camera never sees clearly, cannot be
+  repaired while you sit there: step out of frame or press **B**.
+- With hand landmarks lagging a fast-moving hand, a fingertip can still flash briefly.
