@@ -37,6 +37,8 @@ def parse_args(argv=None):
     ap.add_argument("--no-vcam", action="store_true", help="do not send to the virtual camera")
     ap.add_argument("--no-preview", action="store_true", help="no preview window")
     ap.add_argument("--track-camera", action="store_true", help="EXPERIMENTAL: follow small camera movements")
+    ap.add_argument("--static-bg", action="store_true",
+                    help="while vanished, show a still picture of the empty room instead of the live room")
     ap.add_argument("--hold", type=float, default=0.35, help="seconds the sign must be held (default 0.35)")
     ap.add_argument("--debug", action="store_true", help="start with the debug overlay on")
     ap.add_argument("--record", help="also save the output video to this .mp4 file")
@@ -157,6 +159,7 @@ def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool):
 
     lines = [
         ("VANISHED" if info["vanished"] else "visible", (80, 220, 80) if info["vanished"] else (220, 220, 220)),
+        (f"background: {'static (still picture)' if info['static_bg'] else 'live'}", (220, 220, 220)),
     ]
     if not info["bg_ready"]:
         lines.append((f"Background {info['coverage'] * 100:.0f}% - step out of frame for a moment (or shift side to side)",
@@ -169,7 +172,7 @@ def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool):
                           f"others curled {d['curled']:.2f}{'' if d['curled_ok'] else ' X'}", (255, 255, 255)))
             lines.append((f"cross angle {d['angle']:.0f}{'' if d['angle_ok'] else ' X'}   "
                           f"gap {d['gap']:.2f}{'' if d['crossing_ok'] else ' X'}", (255, 255, 255)))
-    lines.append(("keys: Q quit  V toggle  B re-learn bg  D debug  M mirror  G light fix  S save diag", (190, 190, 190)))
+    lines.append(("keys: Q quit  V toggle  F static/live bg  B re-learn bg  D debug  M mirror  G light fix  S save diag", (190, 190, 190)))
 
     y = 34
     for text, color in lines:
@@ -252,6 +255,8 @@ def main(argv=None):
     swapped = True
     debug = args.debug
     mirror = True
+    static_bg = args.static_bg
+    still: np.ndarray | None = None  # static mode: the picture Zoom sees while vanished, frozen at the vanish
     toggles = sorted(args.toggle_at)
     fps_ema = float(fps_out)
     t_start = time.monotonic()
@@ -300,11 +305,17 @@ def main(argv=None):
 
             if poof is not None and not swapped and t - poof_start >= SWAP_T:
                 vanished, swapped = not vanished, True
+                still = None
 
             out = frame
-            if vanished:
+            if vanished and still is not None:
+                out = still
+            elif vanished:
                 vmask = vanish_mask(person, W, hands_px)
                 out = composite(frame, bgm.fill(frame, vmask), vmask)
+                if static_bg:
+                    # Freeze the first vanished frame (it's under the smoke, so the switch is invisible).
+                    still = out
             if poof is not None:
                 out = poof.render(out, t - poof_start)
                 if poof.done(t - poof_start):
@@ -323,7 +334,7 @@ def main(argv=None):
                 view = cv2.flip(out, 1) if mirror else out.copy()
                 draw_overlay(view, {
                     "mirror": mirror, "vanished": vanished, "bg_ready": bgm.has_ref, "coverage": bgm.coverage,
-                    "sign": sign, "fps": fps_ema, "hold_progress": trigger.progress(t),
+                    "static_bg": static_bg, "sign": sign, "fps": fps_ema, "hold_progress": trigger.progress(t),
                 }, hands_px, debug)
                 cv2.imshow(WINDOW, view)
                 key = cv2.waitKey(1) & 0xFF
@@ -334,6 +345,9 @@ def main(argv=None):
                 elif key == ord("b"):
                     bgm.reset()
                     print("Background reset: step out of frame for a moment to re-capture it.")
+                elif key == ord("f"):
+                    static_bg, still = not static_bg, None
+                    print("Background while vanished:", "static (still picture)" if static_bg else "live")
                 elif key == ord("d"):
                     debug = not debug
                 elif key == ord("m"):
@@ -342,7 +356,7 @@ def main(argv=None):
                     bgm.use_gain = not bgm.use_gain
                     print("Lighting correction", "ON" if bgm.use_gain else "OFF")
                 elif key == ord("s"):
-                    vm = vmask if vanished else vanish_mask(person, W, hands_px)
+                    vm = vanish_mask(person, W, hands_px)
                     print("Saved diagnostics to", save_diagnostics(frame, out, person, bgm, vm, hands_px))
     except KeyboardInterrupt:
         pass

@@ -40,7 +40,7 @@ curled), hands crossed into a "+". Hold it for about a third of a second.
    Release, make it again to come back. Raising your hands while vanished is fine: the
    room around them stays matched, and fingertips the person detector misses vanish too.
 
-Keys in the preview window: **Q** quit · **V** toggle manually · **B** re-learn the
+Keys in the preview window: **Q** quit · **V** toggle manually · **F** static/live background · **B** re-learn the
 background · **D** debug overlay (hand skeleton and why a sign does or doesn't count) ·
 **M** mirror preview · **G** lighting correction on/off · **S** save diagnostics
 (camera frames and numbers, into `diagnostics/`, which git ignores).
@@ -50,6 +50,7 @@ Useful options:
 | Option | What it does |
 | --- | --- |
 | `--debug` | start with the debug overlay on |
+| `--static-bg` | while vanished, show a still picture of the empty room instead of the live room |
 | `--hold 0.5` | require holding the sign longer (fewer accidental triggers) |
 | `--no-vcam` | preview only, no virtual camera (try the detection without Zoom) |
 | `--camera 1` | use a different camera |
@@ -63,6 +64,14 @@ the background snapshot, brightened or dimmed to match the room's current lighti
 any part of the room you've uncovered recently uses its latest live view. So lamps, daylight
 changes and people walking behind you all look right; something that changes *exactly
 behind where you sit* while you're vanished won't show until you move.
+
+### Static background
+
+With `--static-bg` (or **F** in the preview), the moment you vanish the app freezes the
+picture of the empty room and sends that same still until you reappear. Nothing behind you
+can give you away (no edges around raised hands, no lighting shifts), but the room no
+longer moves: a lamp switched on or someone walking past won't show. Reappearing goes
+back to the live camera under the smoke.
 
 ## Camera movement
 
