@@ -102,14 +102,14 @@ def status_chip(vanished: bool, still_room: bool, s: float) -> np.ndarray:
 
 @lru_cache(maxsize=128)
 def setup_card(pct: int, s: float) -> np.ndarray:
-    """First-run card: ask the person to step out of view while the room is synced."""
+    """First-run card: ask the person to step out of view so the empty room can be captured."""
     w, h = round(460 * s), round(150 * s)
     pad = round(26 * s)
     img, d = _canvas(w, h)
     _panel(d, w, h, round(20 * s), 200)
-    d.text((pad * SS, round(38 * s) * SS), "Let's sync your room", font=font(round(24 * s) * SS, "Semibold"),
+    d.text((pad * SS, round(38 * s) * SS), "Step out of view for a second", font=font(round(24 * s) * SS, "Semibold"),
            fill=INK + (255,), anchor="lm")
-    d.text((pad * SS, round(72 * s) * SS), "Step out of view for a second, or slowly lean side to side.",
+    d.text((pad * SS, round(72 * s) * SS), "The app needs one look at your room without you in it.",
            font=font(round(15 * s) * SS, "Regular"), fill=MUTED + (255,), anchor="lm")
     bx0, bx1 = pad, w - pad - round(52 * s)
     by, bh = round(110 * s), round(8 * s)
@@ -237,10 +237,11 @@ def _step_badge(d: ImageDraw.ImageDraw, x: float, cy: float, r: float, n: int, s
 
 @lru_cache(maxsize=8)
 def getting_started(synced: bool, s: float) -> np.ndarray:
-    """Subtle two-step guide: sync the room first, then make the sign."""
-    steps = [("Sync your room: step out of view for a second" if not synced else "Room synced",
+    """Subtle two-step guide: capture the empty room first, then make the sign."""
+    steps = [("Empty room captured · B to retake" if synced else "Step out of view to capture your empty room",
               "done" if synced else "now"),
-             ("Make the cross sign to vanish", "now" if synced else "next")]
+             ("Make the cross sign to vanish" if synced else "Then make the cross sign to vanish",
+              "now" if synced else "next")]
     f = font(round(14 * s), "Medium")
     pad, r, gap, step_gap = round(14 * s), round(9 * s), round(8 * s), round(22 * s)
     w = pad * 2 + sum(2 * r + gap + _text_w(t, f) for t, _ in steps) + step_gap

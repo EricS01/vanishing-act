@@ -336,6 +336,27 @@ def test_raised_hand_resyncs_snapshot():
     assert far < 0.5, far
 
 
+def test_no_capture_from_camera_startup():
+    """Cameras often send black frames while starting: nobody is detected there, but that is no room."""
+    bgm = BackgroundModel(W, H)
+    t = 0.0
+    black = np.zeros((H, W, 3), np.uint8)
+    for _ in range(3):
+        bgm.update(black, np.zeros((H, W), np.float32), t)
+        t += 1 / 30
+    m = person_mask()
+    for _ in range(60):  # then 2 s of someone sitting there
+        bgm.update(with_person(room(), m), m, t)
+        t += 1 / 30
+    assert not bgm.has_ref, "captured a room while someone was sitting in it"
+    for _ in range(30):  # they step out: now the real room is captured
+        bgm.update(room(), np.zeros((H, W), np.float32), t)
+        t += 1 / 30
+    assert bgm.has_ref
+    err = np.abs(bgm.ref - room().astype(np.float32))[m > 0.5].mean()
+    assert err < 2, err
+
+
 def test_background_by_moving():
     """No empty frame ever: shifting left and right still completes the background."""
     bgm = BackgroundModel(W, H)
@@ -388,6 +409,7 @@ if __name__ == "__main__":
     test_no_capture_while_something_moves()
     test_cleans_arm_with_real_camera()
     test_raised_hand_resyncs_snapshot()
+    test_no_capture_from_camera_startup()
     test_background_by_moving()
     test_camera_tracking()
     print("ALL OK")

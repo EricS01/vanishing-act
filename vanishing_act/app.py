@@ -146,7 +146,7 @@ def open_vcam(w: int, h: int, fps: int):
     return cam
 
 
-USER_KEYS = (("V", "Vanish"), ("B", "Re-sync room"), ("F", "Still / live room"), ("M", "Mirror"),
+USER_KEYS = (("V", "Vanish"), ("B", "Retake room"), ("F", "Still / live room"), ("M", "Mirror"),
              ("H", "Hide tips"), ("U", "Hide all"), ("Q", "Quit"))
 DEV_KEYS = (("D", "Debug"), ("G", "Light fix"), ("S", "Save diag"))
 
@@ -213,7 +213,7 @@ def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool, toast
         pill = ui.hold_pill(info["vanished"], int(min(p, 1.0) * 100), s)
         ui.blend(img, pill, (w - pill.shape[1]) // 2, bottom - pill.shape[0])
     elif info.get("guide") and info.get("show_hints", True):
-        # Until the first vanish: sync the room first, then make the sign.
+        # Until the first vanish: capture the empty room first, then make the sign.
         guide = ui.getting_started(info["bg_ready"], s)
         if guide.shape[1] <= w - 2 * m:
             ui.blend(img, guide, (w - guide.shape[1]) // 2, bottom - guide.shape[0])
@@ -332,7 +332,7 @@ def main(argv=None):
             bgm.update(frame, person, t, hands=hands_px)
             if bgm.just_captured:
                 print("Background captured.")
-                toasts.show("Room synced. You're all set", t)
+                toasts.show("Got your empty room. You're ready to vanish", t)
 
             fire = trigger.update(sign.ok, t)
             while toggles and t >= toggles[0]:
@@ -388,7 +388,7 @@ def main(argv=None):
                 elif key == ord("b"):
                     bgm.reset()
                     print("Background reset: step out of frame for a moment to re-capture it.")
-                    toasts.show("Re-syncing your room", t)
+                    toasts.show("Retaking your room: step out of view for a second", t)
                 elif key == ord("f"):
                     static_bg, still = not static_bg, None
                     print("Background while vanished:", "static (still picture)" if static_bg else "live")
