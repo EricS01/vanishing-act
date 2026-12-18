@@ -102,12 +102,12 @@ def status_chip(vanished: bool, still_room: bool, s: float) -> np.ndarray:
 
 @lru_cache(maxsize=128)
 def setup_card(pct: int, s: float) -> np.ndarray:
-    """First-run card: ask the person to step out of view while the room is learned."""
+    """First-run card: ask the person to step out of view while the room is synced."""
     w, h = round(460 * s), round(150 * s)
     pad = round(26 * s)
     img, d = _canvas(w, h)
     _panel(d, w, h, round(20 * s), 200)
-    d.text((pad * SS, round(38 * s) * SS), "Let's learn your room", font=font(round(24 * s) * SS, "Semibold"),
+    d.text((pad * SS, round(38 * s) * SS), "Let's sync your room", font=font(round(24 * s) * SS, "Semibold"),
            fill=INK + (255,), anchor="lm")
     d.text((pad * SS, round(72 * s) * SS), "Step out of view for a second, or slowly lean side to side.",
            font=font(round(15 * s) * SS, "Regular"), fill=MUTED + (255,), anchor="lm")
@@ -217,3 +217,41 @@ class Toasts:
         if age < self.SHOW_S:
             return 1.0
         return max(0.0, 1.0 - (age - self.SHOW_S) / self.FADE_S)
+
+
+def _step_badge(d: ImageDraw.ImageDraw, x: float, cy: float, r: float, n: int, state: str, s: float) -> None:
+    """Numbered circle for the getting-started guide: 'done' (green check), 'now' (white) or 'next' (outline)."""
+    box = ((x) * SS, (cy - r) * SS, (x + 2 * r) * SS, (cy + r) * SS)
+    if state == "done":
+        d.ellipse(box, fill=GREEN + (255,))
+        pts = [(x + r * 0.55, cy + r * 0.02), (x + r * 0.88, cy + r * 0.36), (x + r * 1.48, cy - r * 0.34)]
+        d.line([(px * SS, py * SS) for px, py in pts], fill=(255, 255, 255, 255), width=max(2, round(2.2 * s * SS)),
+               joint="curve")
+    elif state == "now":
+        d.ellipse(box, fill=(235, 235, 240, 255))
+        d.text(((x + r) * SS, cy * SS), str(n), font=font(round(12 * s) * SS, "Bold"), fill=(28, 28, 30, 255), anchor="mm")
+    else:
+        d.ellipse(box, outline=MUTED + (200,), width=max(1, round(1.5 * s * SS)))
+        d.text(((x + r) * SS, cy * SS), str(n), font=font(round(12 * s) * SS, "Semibold"), fill=MUTED + (255,), anchor="mm")
+
+
+@lru_cache(maxsize=8)
+def getting_started(synced: bool, s: float) -> np.ndarray:
+    """Subtle two-step guide: sync the room first, then make the sign."""
+    steps = [("Sync your room: step out of view for a second" if not synced else "Room synced",
+              "done" if synced else "now"),
+             ("Make the cross sign to vanish", "now" if synced else "next")]
+    f = font(round(14 * s), "Medium")
+    pad, r, gap, step_gap = round(14 * s), round(9 * s), round(8 * s), round(22 * s)
+    w = pad * 2 + sum(2 * r + gap + _text_w(t, f) for t, _ in steps) + step_gap
+    h = round(36 * s)
+    img, d = _canvas(w, h)
+    _panel(d, w, h, h // 2, 130)
+    x = pad
+    for i, (text, state) in enumerate(steps, 1):
+        _step_badge(d, x, h / 2, r, i, state, s)
+        x += 2 * r + gap
+        color = INK + (235,) if state == "now" else MUTED + (255,)
+        d.text((x * SS, h // 2 * SS), text, font=font(round(14 * s) * SS, "Medium"), fill=color, anchor="lm")
+        x += _text_w(text, f) + step_gap
+    return _finish(img)

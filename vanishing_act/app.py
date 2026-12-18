@@ -146,8 +146,8 @@ def open_vcam(w: int, h: int, fps: int):
     return cam
 
 
-USER_KEYS = (("V", "Vanish"), ("B", "Retake room"), ("F", "Still / live room"), ("M", "Mirror"),
-             ("H", "Hide tips"), ("Q", "Quit"))
+USER_KEYS = (("V", "Vanish"), ("B", "Re-sync room"), ("F", "Still / live room"), ("M", "Mirror"),
+             ("H", "Hide tips"), ("U", "Hide all"), ("Q", "Quit"))
 DEV_KEYS = (("D", "Debug"), ("G", "Light fix"), ("S", "Save diag"))
 
 
@@ -158,6 +158,15 @@ def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool, toast
     s = round(h / 720, 2)
     m = round(20 * s)
     mirror = info["mirror"]
+
+    def draw_toast(top):
+        if toasts is not None and toasts.text and toasts.opacity(t) > 0:
+            tp = ui.toast(toasts.text, s)
+            ui.blend(img, tp, (w - tp.shape[1]) // 2, top, toasts.opacity(t))
+
+    if not info.get("hud", True):  # everything hidden: only a brief message, e.g. how to bring it back
+        draw_toast(m)
+        return
 
     def fx(x):
         return w - 1 - x if mirror else x
@@ -203,12 +212,13 @@ def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool, toast
     if p > 0:
         pill = ui.hold_pill(info["vanished"], int(min(p, 1.0) * 100), s)
         ui.blend(img, pill, (w - pill.shape[1]) // 2, bottom - pill.shape[0])
+    elif info.get("guide") and info.get("show_hints", True):
+        # Until the first vanish: sync the room first, then make the sign.
+        guide = ui.getting_started(info["bg_ready"], s)
+        if guide.shape[1] <= w - 2 * m:
+            ui.blend(img, guide, (w - guide.shape[1]) // 2, bottom - guide.shape[0])
 
-    if toasts is not None and toasts.text:
-        a = toasts.opacity(t)
-        if a > 0:
-            tp = ui.toast(toasts.text, s)
-            ui.blend(img, tp, (w - tp.shape[1]) // 2, m + chip.shape[0] + round(14 * s), a)
+    draw_toast(m + chip.shape[0] + round(14 * s))
 
 
 def save_diagnostics(frame, out, person, bgm: BackgroundModel, vmask: np.ndarray, hands_px=()) -> Path:
@@ -282,6 +292,8 @@ def main(argv=None):
     debug = args.debug
     mirror = True
     show_hints = True
+    hud = True
+    guide = True  # the getting-started guide, until the first vanish
     toasts = ui.Toasts()
     static_bg = not args.live_bg
     still: np.ndarray | None = None  # static mode: the picture Zoom sees while vanished, frozen at the vanish
@@ -320,7 +332,7 @@ def main(argv=None):
             bgm.update(frame, person, t, hands=hands_px)
             if bgm.just_captured:
                 print("Background captured.")
-                toasts.show("Room learned. You're all set", t)
+                toasts.show("Room synced. You're all set", t)
 
             fire = trigger.update(sign.ok, t)
             while toggles and t >= toggles[0]:
@@ -334,6 +346,7 @@ def main(argv=None):
 
             if poof is not None and not swapped and t - poof_start >= SWAP_T:
                 vanished, swapped = not vanished, True
+                guide = False
                 still = None
 
             out = frame
@@ -364,7 +377,7 @@ def main(argv=None):
                 draw_overlay(view, {
                     "mirror": mirror, "vanished": vanished, "bg_ready": bgm.has_ref, "coverage": bgm.coverage,
                     "static_bg": static_bg, "sign": sign, "fps": fps_ema, "hold_progress": trigger.progress(t),
-                    "show_hints": show_hints, "dev": dev,
+                    "show_hints": show_hints, "dev": dev, "hud": hud, "guide": guide,
                 }, hands_px, debug, toasts, t)
                 cv2.imshow(WINDOW, view)
                 key = cv2.waitKey(1) & 0xFF
@@ -375,6 +388,7 @@ def main(argv=None):
                 elif key == ord("b"):
                     bgm.reset()
                     print("Background reset: step out of frame for a moment to re-capture it.")
+                    toasts.show("Re-syncing your room", t)
                 elif key == ord("f"):
                     static_bg, still = not static_bg, None
                     print("Background while vanished:", "static (still picture)" if static_bg else "live")
@@ -384,6 +398,9 @@ def main(argv=None):
                     toasts.show("Preview mirrored" if mirror else "Preview not mirrored", t)
                 elif key == ord("h"):
                     show_hints = not show_hints
+                elif key == ord("u"):
+                    hud = not hud
+                    toasts.show("Labels hidden. Press U to show them" if not hud else "Labels shown", t)
                 elif dev and key == ord("d"):
                     debug = not debug
                 elif dev and key == ord("g"):

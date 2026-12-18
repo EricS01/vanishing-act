@@ -94,11 +94,16 @@ If you see **Setup stopped** instead, it tells you what's wrong. See
 A preview window opens showing what your call will see. The labels on top of it (your status,
 messages and keyboard tips) are only for you: the people on your call don't see them.
 
-### Teach it your room
+### Sync your room first
 
-The app needs one look at your room without you in it. When you see **"Let's learn your
-room"**, lean or step out of view for about a second. (If that's awkward, slowly shift side to
-side until the bar fills up.) You'll see **"Room learned. You're all set"** when it's done.
+Before you vanish, the app needs one look at your room without you in it. When you see
+**"Let's sync your room"**, lean or step out of view for about a second. (If that's awkward,
+slowly shift side to side until the bar fills up.) You'll see **"Room synced. You're all set"**
+when it's done.
+
+Until your first vanish, a small guide at the bottom of the preview shows these two steps:
+sync your room, then make the sign. If you sat down before the app started, or the room
+changed since, press **B** and step out of view again to re-sync.
 
 ### Pick the camera in your video call
 
@@ -129,10 +134,11 @@ Click the preview window first, then press:
 | --- | --- |
 | **Q** | Quit |
 | **V** | Vanish or come back without the hand sign |
-| **B** | Retake the room (do this if you moved your laptop or the room changed) |
+| **B** | Re-sync the room (do this if you moved your laptop or the room changed) |
 | **F** | While you're vanished, switch between a still picture of the room (the default) and the live room |
 | **M** | Mirror the preview |
 | **H** | Hide or show the keyboard tips |
+| **U** | Hide or show all the labels, for a clean preview |
 
 ### Stop the app
 
@@ -196,7 +202,7 @@ seeing the sign yet. If it triggers by accident, start with
 `--hold 0.5`.
 
 **My call shows the wrong room, or there are smudges where I was sitting.**
-Press **B**, then step out of view for a second so the app re-learns your room.
+Press **B**, then step out of view for a second so the app re-syncs your room.
 
 **"Vanishing Act is not set up yet".**
 Run [Step 5](#step-5-run-the-setup) first.
