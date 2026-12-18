@@ -15,8 +15,10 @@ or newer: MediaPipe ships no Intel macOS wheel, and OpenCV's macOS wheels need m
 
 | Option | What it does |
 | --- | --- |
-| `--debug` | start with the debug overlay on |
-| `--static-bg` | while vanished, show a still picture of the empty room instead of the live room |
+| `--dev` | developer keys in the preview: **D** debug overlay, **G** lighting correction on/off, **S** save diagnostics |
+| `--debug` | same as `--dev`, with the debug overlay on from the start |
+| `--live-bg` | while vanished, show the live room instead of the default still picture (`--static-bg` is accepted and ignored) |
+| `--runner file.png` | running figure on the progress bars (transparent PNG, facing right); `custom/runner.png` is picked up automatically and git-ignored, so personal images stay out of the repo |
 | `--hold 0.5` | require holding the sign longer (fewer accidental triggers; default 0.35) |
 | `--no-vcam` | preview only, no virtual camera |
 | `--no-preview` | no preview window |
@@ -27,7 +29,7 @@ or newer: MediaPipe ships no Intel macOS wheel, and OpenCV's macOS wheels need m
 | `--input file.mp4` | use a video file instead of a camera |
 | `--max-seconds N`, `--toggle-at T ...` | testing: stop after N seconds; force toggles at these times |
 
-**S** in the preview saves diagnostics (camera frames and numbers) into `diagnostics/`, which git ignores.
+With `--dev`, **S** in the preview saves diagnostics (camera frames and numbers) into `diagnostics/`, which git ignores.
 
 ## How "live" works
 
@@ -37,9 +39,9 @@ any part of the room you've uncovered recently uses its latest live view. So lam
 changes and people walking behind you all look right; something that changes *exactly
 behind where you sit* while you're vanished won't show until you move.
 
-### Static background
+### Static background (default)
 
-With `--static-bg` (or **F** in the preview), the moment you vanish the app freezes the
+By default (toggle with **F** in the preview, or start with `--live-bg`), the moment you vanish the app freezes the
 picture of the empty room and sends that same still until you reappear. Nothing behind you
 can give you away (no edges around raised hands, no lighting shifts), but the room no
 longer moves: a lamp switched on or someone walking past won't show. Reappearing goes
@@ -57,7 +59,7 @@ The app is designed for a still camera. Built in so far:
 ## Tuning the sign
 
 If the sign isn't detected (or triggers by accident), run with `--debug`. The overlay
-shows each check with an **X** when it fails. Thresholds live in `SignConfig` in
+shows each check with a **×** when it fails. Thresholds live in `SignConfig` in
 `vanishing_act/sign.py`.
 
 ## Testing

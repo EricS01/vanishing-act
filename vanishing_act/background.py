@@ -56,6 +56,8 @@ REFRESH_STILL_S = 1.0       # ...and only once auto-exposure has held still (wit
 REFRESH_STILL_LEVELS = 4.0
 CLEAN_LEVELS = (10, 222)    # ...and never near black or near full brightness, where the camera squeezes levels
 CAPTURE_STILL_FRAMES = 3    # auto-capture only a frame that matches the frames before it (nothing moving)
+BLANK_LEVEL = 4.0           # frames darker than this on average are ignored: a camera starting up sends black
+                            # frames, where nobody is detected, and one of them must never become the room
 MOTION_LEVELS = 10          # a pixel of the 160x90 motion check "moved" if it changed by more than this...
 MOTION_FRAC = 0.001         # ...and the frame moved if more than this fraction of pixels did
 TONE_MAX = 25.0             # the exposure curve gets a smooth correction of at most this many levels
@@ -140,6 +142,8 @@ class BackgroundModel:
         hands: optional list of hand landmark arrays (n, 2) in frame pixels; while any are given,
         the snapshot is re-synced around them (see the module notes)."""
         self.just_captured = False
+        if float(frame[::16, ::16].mean()) < BLANK_LEVEL:
+            return
         if hands:
             # The hands count as you even where the person detector misses them (fingertips),
             # so the live view never learns a finger.
@@ -187,8 +191,9 @@ class BackgroundModel:
         core, zone = self._hand_masks(hands) if hands else (None, None)
         self._track_clear(vis_q, core, dt)
 
-        if not self.has_ref and self.known.mean() > 0.995:
-            # Pieced together the whole room from moving around.
+        if not self.has_ref and person_frac >= self.empty_frac and self.known.mean() > 0.995:
+            # Pieced together the whole room from moving around. (With nobody in view, the still-frame
+            # capture above decides instead: that one waits until nothing moves.)
             self.ref = self.bg.copy()
             self._reset_lighting()
             self.has_ref = True

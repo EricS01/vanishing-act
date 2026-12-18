@@ -91,14 +91,19 @@ If you see **Setup stopped** instead, it tells you what's wrong. See
 3. The first time, macOS asks whether **Terminal** may use the camera. Click **Allow**.
    (If the app stops right after, just start it again.)
 
-A preview window opens showing what your call will see. The text on top of it is only for
-you: the people on your call don't see it.
+A preview window opens showing what your call will see. The labels on top of it (your status,
+messages and keyboard tips) are only for you: the people on your call don't see them.
 
-### Teach it your room
+### Capture your empty room first
 
-The app needs one look at your room without you in it. When you see
-**"Background …% - step out of frame"**, lean or step out of view for about a second. (If
-that's awkward, slowly shift side to side until the message goes away.)
+Before you vanish, the app needs one look at your room without you in it. When you see
+**"Step out of view for a second"**, lean or step out of view until the bar fills up. (If
+that's awkward, slowly shift side to side instead.) You'll see **"Got your empty room. You're
+ready to vanish"** when it's done.
+
+Until your first vanish, a small guide at the bottom of the preview shows these two steps:
+capture your empty room, then make the sign. If the room changed or you moved your laptop,
+press **B** and step out of view again to retake it.
 
 ### Pick the camera in your video call
 
@@ -129,11 +134,11 @@ Click the preview window first, then press:
 | --- | --- |
 | **Q** | Quit |
 | **V** | Vanish or come back without the hand sign |
-| **B** | Re-learn the room (do this if you moved your laptop or the room changed) |
-| **F** | Switch between a live room and a still picture of the room while you're vanished |
+| **B** | Retake the empty room (do this if you moved your laptop or the room changed) |
+| **F** | While you're vanished, switch between a still picture of the room (the default) and the live room |
 | **M** | Mirror the preview |
-| **D** | Show what the app sees of your hands (helpful if the sign isn't working) |
-| **G** | Turn lighting correction on or off |
+| **H** | Hide or show the keyboard tips |
+| **U** | Hide or show all the labels, for a clean preview |
 
 ### Stop the app
 
@@ -147,11 +152,12 @@ Just do [Start the app](#start-the-app) again. No setup needed.
 ### Optional settings
 
 You can add a setting when you start the app: drag **run.sh** onto Terminal, type a space
-and the setting, then press Return. For example `…/run.sh --static-bg`.
+and the setting, then press Return. For example `…/run.sh --live-bg`.
 
 | Setting | What it does |
 | --- | --- |
-| `--static-bg` | While you're vanished, show a still photo of your room instead of the live room. Nothing moving behind you can give you away, but nothing in the room moves either. |
+| `--live-bg` | While you're vanished, show the live room instead of a still picture of it. Things in the room keep moving, but something moving right behind where you sat can give you away. |
+| `--runner me.png` | Use your own picture for the little runner on the progress bars (a PNG with a see-through background, facing right). To use it every time, save it as `custom/runner.png` in the Vanishing Act folder instead. |
 | `--hold 0.5` | You have to hold the sign longer before it works (fewer accidents). |
 | `--camera 1` | Use a different camera, such as an external webcam. Try `1`, `2`, … |
 | `--no-vcam` | Just the preview, without sending video to your call. Good for practising. |
@@ -191,12 +197,13 @@ use Vanishing Act. If it still doesn't work, restart your Mac once.
 Start Vanishing Act first, then quit and reopen your video app so it notices the new camera.
 
 **The hand sign doesn't work, or it triggers by accident.**
-Press **D** to see what the app sees: each check that fails is marked with an **X**. Make sure
-both hands are fully in view and the room is well lit. If it triggers by accident, start with
+Make sure both hands are fully in view and the room is well lit. While you hold the sign, a
+**"Vanishing…"** bar fills up at the bottom of the preview; if it doesn't appear, the app isn't
+seeing the sign yet. If it triggers by accident, start with
 `--hold 0.5`.
 
 **My call shows the wrong room, or there are smudges where I was sitting.**
-Press **B**, then step out of view for a second so the app re-learns your room.
+Press **B**, then step out of view for a second so the app retakes your empty room.
 
 **"Vanishing Act is not set up yet".**
 Run [Step 5](#step-5-run-the-setup) first.

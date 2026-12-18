@@ -1,3 +1,4 @@
 mediapipe>=0.10.14
 numpy
 pyvirtualcam>=0.12
+pillow>=10.1
