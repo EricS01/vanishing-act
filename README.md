@@ -167,6 +167,7 @@ and the setting, then press Return. For example `…/run.sh --live-bg`.
 
 - Keep your laptop or camera **still**. If you move it, press **B** and step out of view for a second.
 - A **steady, well-lit room** works best.
+- Avoid a **mirror** (or a shiny window) behind you: your reflection stays visible and confuses the app.
 - If something changes directly behind you while you're vanished, it may not show up until
   you move. Press **B** to refresh.
 
