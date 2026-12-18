@@ -1,8 +1,7 @@
 # Vanishing Act
 
-Disappear from your video call on cue. Make a hand sign on camera and you vanish in a
-puff of smoke: the people on your call see only your room. Make the sign again and you
-pop back.
+Disappear from your video call on cue. Hold up a peace sign on camera and you vanish in a
+puff of smoke: the people on your call see only your room. Do it again and you pop back.
 
 Works with Zoom, Google Meet, Microsoft Teams, FaceTime, or anything else that lets you
 pick a camera. Everything runs on your own computer: no video is uploaded anywhere.
@@ -118,13 +117,13 @@ Also turn **off** your video app's own background blur or virtual background.
 
 ### Vanish and come back
 
-**The sign:** with both hands, hold out your index and middle fingers together (curl your
-ring and pinky fingers), then cross your hands into a **+** shape. Hold it for about a
-third of a second. **Poof**, you're gone.
+**The sign:** hold up a **peace sign** with either hand: index and middle fingers up in a V,
+ring and pinky fingers folded down. Keep it there for about half a second, while the
+**"Vanishing…"** bar fills up. **Poof**, you're gone.
 
-To come back, lower your hands and make the sign again.
+To come back, lower your hand and make the peace sign again.
 
-While you're vanished you can raise your hands to make the sign: they stay hidden too.
+While you're vanished you can raise your hand to make the sign: it stays hidden too.
 
 ### Keyboard shortcuts
 
@@ -157,8 +156,7 @@ and the setting, then press Return. For example `…/run.sh --live-bg`.
 | Setting | What it does |
 | --- | --- |
 | `--live-bg` | While you're vanished, show the live room instead of a still picture of it. Things in the room keep moving, but something moving right behind where you sat can give you away. |
-| `--runner me.png` | Use your own picture for the little runner on the progress bars (a PNG with a see-through background, facing right). To use it every time, save it as `custom/runner.png` in the Vanishing Act folder instead. |
-| `--hold 0.5` | You have to hold the sign longer before it works (fewer accidents). |
+| `--hold 1` | You have to hold the sign longer before it works, here 1 second (fewer accidents). |
 | `--camera 1` | Use a different camera, such as an external webcam. Try `1`, `2`, … |
 | `--no-vcam` | Just the preview, without sending video to your call. Good for practising. |
 | `--record myvideo.mp4` | Also save what your call sees to a video file. |
@@ -197,10 +195,10 @@ use Vanishing Act. If it still doesn't work, restart your Mac once.
 Start Vanishing Act first, then quit and reopen your video app so it notices the new camera.
 
 **The hand sign doesn't work, or it triggers by accident.**
-Make sure both hands are fully in view and the room is well lit. While you hold the sign, a
-**"Vanishing…"** bar fills up at the bottom of the preview; if it doesn't appear, the app isn't
-seeing the sign yet. If it triggers by accident, start with
-`--hold 0.5`.
+Make sure your whole hand is in view, fingers pointing up, and the room is well lit. Spread
+the two fingers into a clear V. While you hold the sign, a **"Vanishing…"** bar fills up at
+the bottom of the preview; if it doesn't appear, the app isn't seeing the sign yet. If it
+triggers by accident (say, a peace sign for a photo), start with `--hold 1`.
 
 **My call shows the wrong room, or there are smudges where I was sitting.**
 Press **B**, then step out of view for a second so the app retakes your empty room.

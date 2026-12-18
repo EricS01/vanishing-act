@@ -1,4 +1,4 @@
-"""Vanishing Act: make the cross sign to vanish from your video call in a smoke poof, make it again to come back.
+"""Vanishing Act: hold up a peace sign to vanish from your video call in a smoke poof, again to come back.
 
 Real camera -> hand sign + person detection -> live background fill + smoke -> virtual camera -> Zoom
 """
@@ -41,8 +41,7 @@ def parse_args(argv=None):
     ap.add_argument("--live-bg", action="store_true",
                     help="while vanished, show the live room instead of a still picture of it")
     ap.add_argument("--static-bg", action="store_true", help=argparse.SUPPRESS)  # the default now; kept for old commands
-    ap.add_argument("--runner", help="PNG (transparent, facing right) for the running figure on the progress bars")
-    ap.add_argument("--hold", type=float, default=0.35, help="seconds the sign must be held (default 0.35)")
+    ap.add_argument("--hold", type=float, default=0.5, help="seconds the sign must be held (default 0.5)")
     ap.add_argument("--dev", action="store_true",
                     help="developer tools: D debug overlay, G lighting correction, S save diagnostics, "
                          "and a recording around each room capture (diagnostics/capture-*.npz)")
@@ -192,8 +191,8 @@ def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool, toast
         if d:
             lines.append(f"fingers out {d['extended']:.2f}{'' if d['extended_ok'] else '  ×'}    "
                          f"others curled {d['curled']:.2f}{'' if d['curled_ok'] else '  ×'}")
-            lines.append(f"cross angle {d['angle']:.0f}°{'' if d['angle_ok'] else '  ×'}    "
-                         f"gap {d['gap']:.2f}{'' if d['crossing_ok'] else '  ×'}")
+            lines.append(f"V spread {d['spread']:.0f}°{'' if d['spread_ok'] else '  ×'}    "
+                         f"lean {d['tilt']:.0f}°{'' if d['upright_ok'] else '  ×'}")
         ui.blend(img, ui.text_panel(lines, s), m, m + chip.shape[0] + round(12 * s))
 
     if not info["bg_ready"]:
@@ -302,8 +301,6 @@ def save_diagnostics(frame, out, person, bgm: BackgroundModel, vmask: np.ndarray
 
 def main(argv=None):
     args = parse_args(argv)
-    if args.runner:
-        ui.runner_path = Path(args.runner).expanduser()
     cap = open_source(args)
     ok, frame = cap.read()
     if not ok:
@@ -344,7 +341,7 @@ def main(argv=None):
     frame_idx = 0
     last_tick = time.monotonic()
 
-    print("Running. Make the cross sign (index+middle fingers of both hands crossed in a +) to vanish/appear.")
+    print("Running. Hold up a peace sign (index and middle fingers in a V) to vanish/appear.")
     try:
         while True:
             if frame_idx > 0:

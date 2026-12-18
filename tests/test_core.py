@@ -14,8 +14,8 @@ from vanishing_act.sign import SignTrigger, analyze_hand, evaluate_sign  # noqa:
 W, H = 1280, 720
 
 
-def make_hand(wrist, u, size=100.0, curl_ring=True, curl_index=False):
-    """Synthetic 21-point hand: index+middle along direction u, ring+pinky curled."""
+def make_hand(wrist, u, size=100.0, curl_ring=True, curl_index=False, v_deg=30.0):
+    """Synthetic 21-point hand pointing along u: index+middle out, spread v_deg apart, ring+pinky curled."""
     u = np.array(u, float) / np.linalg.norm(u)
     v = np.array([-u[1], u[0]])
     w = np.array(wrist, float)
@@ -23,15 +23,18 @@ def make_hand(wrist, u, size=100.0, curl_ring=True, curl_index=False):
     # Thumb, tucked across the palm.
     for k in range(1, 5):
         pts.append(np.r_[w + size * (0.3 * k * 0.5 * u + 0.35 * v), -0.05 * size])
-    for spread, curled in ((0.3, curl_index), (0.1, curl_index), (-0.1, curl_ring), (-0.3, curl_ring)):
+    half = np.radians(v_deg / 2)
+    for spread, curled, turn in ((0.3, curl_index, half), (0.1, curl_index, -half),
+                                 (-0.1, curl_ring, 0.0), (-0.3, curl_ring, 0.0)):
         mcp = w + size * (1.0 * u + spread * v)
+        d = np.cos(turn) * u + np.sin(turn) * v   # index leans one way, middle the other: a V
         if curled:
-            pip = mcp + size * 0.35 * u
-            dip = pip + size * (-0.08 * u)
-            tip = dip + size * (-0.3 * u)
+            pip = mcp + size * 0.35 * d
+            dip = pip + size * (-0.08 * d)
+            tip = dip + size * (-0.3 * d)
             z = [0.0, 0.0, -0.25 * size, -0.2 * size]
         else:
-            pip, dip, tip = mcp + size * 0.45 * u, mcp + size * 0.75 * u, mcp + size * 1.0 * u
+            pip, dip, tip = mcp + size * 0.45 * d, mcp + size * 0.75 * d, mcp + size * 1.0 * d
             z = [0.0, 0.0, 0.0, 0.0]
         for p, zz in zip((mcp, pip, dip, tip), z):
             pts.append(np.r_[p, zz])
@@ -43,27 +46,29 @@ def shapes(*hands):
 
 
 def test_sign():
-    vertical = make_hand((620, 560), (0, -1))     # blades point up, x ~ 600..640
-    horizontal = make_hand((440, 380), (1, 0))    # blades point right, y ~ 400..420
-    r = evaluate_sign(shapes(vertical, horizontal))
+    peace = make_hand((640, 560), (0, -1))
+    r = evaluate_sign(shapes(peace))
     assert r.ok, r.details
-    # Tilted cross still counts.
-    r = evaluate_sign(shapes(make_hand((620, 560), (0.3, -1)), make_hand((440, 380), (1, 0.25))))
-    assert r.ok, r.details
-    # Hands side by side, parallel: no.
-    r = evaluate_sign(shapes(make_hand((500, 560), (0, -1)), make_hand((800, 560), (0, -1))))
-    assert not r.ok and not r.details["angle_ok"], r.details
-    # Perpendicular but far apart (not crossing): no.
-    r = evaluate_sign(shapes(make_hand((300, 560), (0, -1)), make_hand((800, 300), (1, 0))))
-    assert not r.ok and not r.details["crossing_ok"], r.details
-    # Open hands crossed (all fingers out): no.
-    r = evaluate_sign(shapes(make_hand((620, 560), (0, -1), curl_ring=False), make_hand((440, 380), (1, 0), curl_ring=False)))
+    # Leaning a little, either way, still counts.
+    assert evaluate_sign(shapes(make_hand((640, 560), (0.5, -1)))).ok
+    assert evaluate_sign(shapes(make_hand((640, 560), (-0.5, -1)))).ok
+    # Two fingers held together (no V): no.
+    r = evaluate_sign(shapes(make_hand((640, 560), (0, -1), v_deg=0)))
+    assert not r.ok and not r.details["spread_ok"], r.details
+    # Pointing sideways or down: no.
+    r = evaluate_sign(shapes(make_hand((640, 560), (1, 0))))
+    assert not r.ok and not r.details["upright_ok"], r.details
+    assert not evaluate_sign(shapes(make_hand((640, 300), (0, 1)))).ok
+    # Open hand (ring and pinky out too): no.
+    r = evaluate_sign(shapes(make_hand((640, 560), (0, -1), curl_ring=False)))
     assert not r.ok and not r.details["curled_ok"], r.details
-    # Fists crossed: no.
-    r = evaluate_sign(shapes(make_hand((620, 560), (0, -1), curl_index=True), make_hand((440, 380), (1, 0), curl_index=True)))
+    # Fist: no.
+    r = evaluate_sign(shapes(make_hand((640, 560), (0, -1), curl_index=True)))
     assert not r.ok and not r.details["extended_ok"], r.details
-    # One hand: no.
-    assert not evaluate_sign(shapes(vertical)).ok
+    # Either hand works: an open hand next to a peace sign still counts.
+    assert evaluate_sign(shapes(make_hand((400, 560), (0, -1), curl_ring=False), peace)).ok
+    # No hands: no.
+    assert not evaluate_sign([]).ok
     print("sign detection ok")
 
 
