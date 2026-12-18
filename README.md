@@ -157,6 +157,7 @@ and the setting, then press Return. For example `…/run.sh --live-bg`.
 | Setting | What it does |
 | --- | --- |
 | `--live-bg` | While you're vanished, show the live room instead of a still picture of it. Things in the room keep moving, but something moving right behind where you sat can give you away. |
+| `--runner me.png` | Use your own picture for the little runner on the progress bars (a PNG with a see-through background, facing right). To use it every time, save it as `custom/runner.png` in the Vanishing Act folder instead. |
 | `--hold 0.5` | You have to hold the sign longer before it works (fewer accidents). |
 | `--camera 1` | Use a different camera, such as an external webcam. Try `1`, `2`, … |
 | `--no-vcam` | Just the preview, without sending video to your call. Good for practising. |

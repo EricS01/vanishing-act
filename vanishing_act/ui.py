@@ -8,6 +8,7 @@ the frame, so a typical frame costs about a millisecond.
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -22,6 +23,11 @@ GREEN = (52, 199, 89)
 VIOLET = (175, 82, 222)
 AMBER = (255, 179, 64)
 TRACK = (72, 72, 78)
+
+# The running figure on the progress bars. A PNG with transparency, facing right, can replace the
+# built-in one: put it at custom/runner.png (git-ignored) or pass --runner.
+CUSTOM_RUNNER = Path(__file__).resolve().parent.parent / "custom" / "runner.png"
+runner_path: Path | None = CUSTOM_RUNNER if CUSTOM_RUNNER.exists() else None
 
 FONT_FILES = ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/HelveticaNeue.ttc",
               "/System/Library/Fonts/Helvetica.ttc"]
@@ -102,8 +108,10 @@ def status_chip(vanished: bool, still_room: bool, s: float) -> np.ndarray:
 
 @lru_cache(maxsize=128)
 def setup_card(pct: int, s: float) -> np.ndarray:
-    """First-run card: ask the person to step out of view so the empty room can be captured."""
-    w, h = round(460 * s), round(150 * s)
+    """First-run card: ask the person to step out of view so the empty room can be captured.
+    The runner rides the progress bar."""
+    run = runner(round(58 * s))
+    w, h = round(460 * s), round(100 * s) + run.height // SS + round(26 * s)
     pad = round(26 * s)
     img, d = _canvas(w, h)
     _panel(d, w, h, round(20 * s), 200)
@@ -112,34 +120,42 @@ def setup_card(pct: int, s: float) -> np.ndarray:
     d.text((pad * SS, round(72 * s) * SS), "The app needs one look at your room without you in it.",
            font=font(round(15 * s) * SS, "Regular"), fill=MUTED + (255,), anchor="lm")
     bx0, bx1 = pad, w - pad - round(52 * s)
-    by, bh = round(110 * s), round(8 * s)
+    bh = round(8 * s)
+    by = h - round(26 * s) - bh
     d.rounded_rectangle((bx0 * SS, by * SS, bx1 * SS, (by + bh) * SS), bh * SS // 2, fill=TRACK + (255,))
     fx = bx0 + round((bx1 - bx0) * pct / 100)
     if fx > bx0 + bh:
         d.rounded_rectangle((bx0 * SS, by * SS, fx * SS, (by + bh) * SS), bh * SS // 2, fill=AMBER + (255,))
     d.text(((w - pad) * SS, (by + bh // 2) * SS), f"{pct}%", font=font(round(15 * s) * SS, "Semibold"),
            fill=INK + (255,), anchor="rm")
+    _ride(img, run, fx, by - round(2 * s), bx0, bx1)
     return _finish(img)
 
 
 @lru_cache(maxsize=256)
 def hold_pill(vanished: bool, pct: int, s: float) -> np.ndarray:
-    """Shown while the hand sign is being held: fills up until the poof."""
+    """Shown while the hand sign is being held: fills up until the poof, with the runner on top."""
     label = "Coming back…" if vanished else "Vanishing…"
     f = font(round(17 * s), "Semibold")
     pad = round(22 * s)
-    w, h = max(round(220 * s), _text_w(label, f) + 2 * pad), round(44 * s)
-    img, d = _canvas(w, h)
-    _panel(d, w, h, h // 2)
+    run = runner(round(54 * s))
+    top = run.height // SS + round(2 * s)  # room above the pill for the runner
+    w, ph = max(round(240 * s), _text_w(label, f) + 2 * pad), round(44 * s)
+    h = top + ph
+    img = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
+    pill = Image.new("RGBA", (w * SS, ph * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(pill)
+    _panel(d, w, ph, ph // 2)
     fx = round(w * pct / 100)
     if fx > 0:
-        fill = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        fd = ImageDraw.Draw(fill)
-        fd.rounded_rectangle((0, 0, w * SS - 1, h * SS - 1), h * SS // 2, fill=(VIOLET if not vanished else GREEN) + (215,))
-        fill = fill.crop((0, 0, fx * SS, h * SS))
-        img.alpha_composite(fill, (0, 0))
-        d = ImageDraw.Draw(img)
-    d.text((w // 2 * SS, h // 2 * SS), label, font=font(round(17 * s) * SS, "Semibold"), fill=INK + (255,), anchor="mm")
+        fill = Image.new("RGBA", pill.size, (0, 0, 0, 0))
+        ImageDraw.Draw(fill).rounded_rectangle((0, 0, w * SS - 1, ph * SS - 1), ph * SS // 2,
+                                               fill=(VIOLET if not vanished else GREEN) + (215,))
+        pill.alpha_composite(fill.crop((0, 0, fx * SS, ph * SS)), (0, 0))
+        d = ImageDraw.Draw(pill)
+    d.text((w // 2 * SS, ph // 2 * SS), label, font=font(round(17 * s) * SS, "Semibold"), fill=INK + (255,), anchor="mm")
+    img.alpha_composite(pill, (0, top * SS))
+    _ride(img, run, fx, top - round(1 * s), round(ph * 0.3), w - round(ph * 0.3))
     return _finish(img)
 
 
@@ -256,3 +272,54 @@ def getting_started(synced: bool, s: float) -> np.ndarray:
         d.text((x * SS, h // 2 * SS), text, font=font(round(14 * s) * SS, "Medium"), fill=color, anchor="lm")
         x += _text_w(text, f) + step_gap
     return _finish(img)
+
+
+def _ride(img: Image.Image, run: Image.Image, x: float, ground: float, lo: float, hi: float) -> None:
+    """Put the runner on a bar: its leading edge at x (clamped to lo..hi), feet on `ground` (1x px)."""
+    rw = run.width / SS
+    left = min(max(x, lo), hi) - rw * 0.8
+    img.alpha_composite(run, (round(left * SS), round((ground - run.height / SS) * SS)))
+
+
+@lru_cache(maxsize=8)
+def runner(height: int) -> Image.Image:
+    """The running figure at `height` px (drawn at 2x), facing right."""
+    hh = height * SS
+    if runner_path is not None:
+        try:
+            im = Image.open(runner_path).convert("RGBA")
+            box = im.getbbox()
+            if box:
+                im = im.crop(box)
+            return im.resize((max(1, round(im.width * hh / im.height)), hh), Image.LANCZOS)
+        except OSError:
+            pass
+    return _default_runner(hh)
+
+
+def _default_runner(hh: int) -> Image.Image:
+    """Built-in figure: a little ninja mid-stride, headband tails flying."""
+    k = hh / 120  # designed in a 100 x 120 box
+    big = Image.new("RGBA", (round(100 * k), hh), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    P = lambda *pts: [(x * k, y * k) for x, y in pts]  # noqa: E731
+
+    def limb(pts, width, color):
+        pts = P(*pts)
+        d.line(pts, fill=color, width=round(width * k), joint="curve")
+        r = width * k / 2
+        for x, y in pts:
+            d.ellipse((x - r, y - r, x + r, y + r), fill=color)
+
+    body, band = INK + (255,), VIOLET + (255,)
+    limb([(58, 41), (43, 52), (31, 45)], 8, body)               # back arm
+    limb([(47, 68), (35, 88), (14, 93)], 10, body)              # back leg
+    limb([(48, 68), (60, 36)], 15, body)                        # torso
+    limb([(47, 68), (66, 81), (63, 104), (73, 106)], 10, body)  # front leg
+    limb([(60, 42), (74, 55), (86, 46)], 8, body)               # front arm
+    hx, hy, hr = 68, 21, 14
+    d.ellipse(P((hx - hr, hy - hr), (hx + hr, hy + hr)), fill=body)
+    limb([(55, 17), (40, 9), (24, 13)], 5, band)                 # headband tails
+    limb([(55, 19), (42, 24), (28, 31)], 5, band)
+    d.rectangle(P((hx - hr + 1, 15), (hx + hr - 1, 21)), fill=band)
+    return big

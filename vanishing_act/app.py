@@ -41,6 +41,7 @@ def parse_args(argv=None):
     ap.add_argument("--live-bg", action="store_true",
                     help="while vanished, show the live room instead of a still picture of it")
     ap.add_argument("--static-bg", action="store_true", help=argparse.SUPPRESS)  # the default now; kept for old commands
+    ap.add_argument("--runner", help="PNG (transparent, facing right) for the running figure on the progress bars")
     ap.add_argument("--hold", type=float, default=0.35, help="seconds the sign must be held (default 0.35)")
     ap.add_argument("--dev", action="store_true",
                     help="developer tools: D debug overlay, G lighting correction, S save diagnostics")
@@ -264,6 +265,8 @@ def save_diagnostics(frame, out, person, bgm: BackgroundModel, vmask: np.ndarray
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.runner:
+        ui.runner_path = Path(args.runner).expanduser()
     cap = open_source(args)
     ok, frame = cap.read()
     if not ok:

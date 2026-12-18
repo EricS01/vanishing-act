@@ -18,6 +18,7 @@ or newer: MediaPipe ships no Intel macOS wheel, and OpenCV's macOS wheels need m
 | `--dev` | developer keys in the preview: **D** debug overlay, **G** lighting correction on/off, **S** save diagnostics |
 | `--debug` | same as `--dev`, with the debug overlay on from the start |
 | `--live-bg` | while vanished, show the live room instead of the default still picture (`--static-bg` is accepted and ignored) |
+| `--runner file.png` | running figure on the progress bars (transparent PNG, facing right); `custom/runner.png` is picked up automatically and git-ignored, so personal images stay out of the repo |
 | `--hold 0.5` | require holding the sign longer (fewer accidental triggers; default 0.35) |
 | `--no-vcam` | preview only, no virtual camera |
 | `--no-preview` | no preview window |
