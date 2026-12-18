@@ -56,6 +56,12 @@ REFRESH_STILL_S = 1.0       # ...and only once auto-exposure has held still (wit
 REFRESH_STILL_LEVELS = 4.0
 CLEAN_LEVELS = (10, 222)    # ...and never near black or near full brightness, where the camera squeezes levels
 CAPTURE_STILL_FRAMES = 3    # auto-capture only a frame that matches the frames before it (nothing moving)
+EMPTY_FAINT = (0.1, 0.008)  # "empty room" also needs under 0.8% of the frame even faintly a person (> 0.1):
+                            # someone half out at the frame edge is often only faintly detected
+CLEAR_LEVEL = 0.05          # before the snapshot, a spot counts as seen only where the detector is this sure
+                            # it's not you (faint body parts at the edge would otherwise become "the room")
+PIECE_WAIT_S = 1.5          # room pieced together with you in view: wait this long first, in case you're
+                            # just walking out (then the empty-room capture takes it, cleaner)
 BLANK_LEVEL = 4.0           # frames darker than this on average are ignored: a camera starting up sends black
                             # frames, where nobody is detected, and one of them must never become the room
 MOTION_LEVELS = 10          # a pixel of the 160x90 motion check "moved" if it changed by more than this...
@@ -89,6 +95,7 @@ class BackgroundModel:
         self.curve_size = (width // 4, height // 4)   # where the brightness curve is fitted
         self.res_size = (width // 8, height // 8)     # resolution of the edge-matched correction
         self.use_gain = True  # lighting match for the area behind you (G key toggles)
+        self.n_captures = 0   # every snapshot taken, for diagnostics
         self.reset()
 
     # ------------------------------------------------------------------ state
@@ -106,6 +113,7 @@ class BackgroundModel:
         self.hands_synced = 0                                  # snapshot pixels (1/4 res) re-synced around hands
         self.has_ref = False
         self.empty_since: float | None = None
+        self.pieced_since: float | None = None
         self.still_frames = 0
         self._motion_prev: np.ndarray | None = None
         self.last_t: float | None = None
@@ -167,7 +175,8 @@ class BackgroundModel:
         moving = prev is None or float((cv2.absdiff(small, prev) > MOTION_LEVELS).mean()) > MOTION_FRAC
         self.still_frames = 0 if moving else self.still_frames + 1
         person_frac = float((person > 0.3).mean())
-        if person_frac < self.empty_frac:
+        faint_frac = float((person[::4, ::4] > EMPTY_FAINT[0]).mean())
+        if person_frac < self.empty_frac and faint_frac < EMPTY_FAINT[1] and not hands:
             if self.empty_since is None:
                 self.empty_since = t
             if t - self.empty_since >= self.empty_hold_s and self.still_frames >= CAPTURE_STILL_FRAMES:
@@ -178,11 +187,12 @@ class BackgroundModel:
 
         # Never-seen pixels take the value directly; known ones blend in.
         if not self.has_ref:
-            new = (visible > 0) & (self.known < 0.5)
+            clear = person < CLEAR_LEVEL
+            new = (visible > 0) & (self.known < 0.5) & clear
             self.bg[new] = frame_f[new]
         cv2.accumulateWeighted(frame_f, self.bg, self.learn_rate, mask=visible)
         if not self.has_ref:
-            np.maximum(self.known, vis_f, out=self.known)
+            np.maximum(self.known, vis_f * clear, out=self.known)
         decay = float(np.exp(-dt / self.fresh_tau_s))
         np.maximum(self.fresh * decay, vis_f, out=self.fresh)
         self.settled += dt
@@ -191,13 +201,19 @@ class BackgroundModel:
         core, zone = self._hand_masks(hands) if hands else (None, None)
         self._track_clear(vis_q, core, dt)
 
-        if not self.has_ref and person_frac >= self.empty_frac and self.known.mean() > 0.995:
+        pieced = not self.has_ref and person_frac >= self.empty_frac and self.known.mean() > 0.995
+        if not pieced:
+            self.pieced_since = None
+        elif self.pieced_since is None:
+            self.pieced_since = t
+        if pieced and t - self.pieced_since >= PIECE_WAIT_S and not hands:
             # Pieced together the whole room from moving around. (With nobody in view, the still-frame
             # capture above decides instead: that one waits until nothing moves.)
             self.ref = self.bg.copy()
             self._reset_lighting()
             self.has_ref = True
             self.just_captured = True
+            self.n_captures += 1
 
         if self.has_ref:
             self._update_lighting(frame_f, vis_f, person)
@@ -206,6 +222,7 @@ class BackgroundModel:
 
     def _capture(self, frame_f: np.ndarray) -> None:
         self.just_captured = not self.has_ref
+        self.n_captures += 1
         self.bg[:] = frame_f
         self.ref[:] = frame_f
         self.known[:] = 1.0
