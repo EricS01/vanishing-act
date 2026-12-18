@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -298,11 +299,14 @@ def runner(height: int) -> Image.Image:
 
 
 def _default_runner(hh: int) -> Image.Image:
-    """Built-in figure: a little ninja mid-stride, headband tails flying."""
-    k = hh / 120  # designed in a 100 x 120 box
-    big = Image.new("RGBA", (round(100 * k), hh), (0, 0, 0, 0))
-    d = ImageDraw.Draw(big)
-    P = lambda *pts: [(x * k, y * k) for x, y in pts]  # noqa: E731
+    """Built-in figure: a spiky-haired ninja in orange, mid-sprint, headband tails flying.
+    Flat colors with a dark outline and a white sticker edge, so it reads on any background."""
+    k = hh / 120  # designed in a 100 x 120 box, facing right
+    pad = 4 * k
+    W, H = round(100 * k + 2 * pad), round(hh + 2 * pad)
+    fig = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(fig)
+    P = lambda *pts: [(x * k + pad, y * k + pad) for x, y in pts]  # noqa: E731
 
     def limb(pts, width, color):
         pts = P(*pts)
@@ -311,15 +315,42 @@ def _default_runner(hh: int) -> Image.Image:
         for x, y in pts:
             d.ellipse((x - r, y - r, x + r, y + r), fill=color)
 
-    body, band = INK + (255,), VIOLET + (255,)
-    limb([(58, 41), (43, 52), (31, 45)], 8, body)               # back arm
-    limb([(47, 68), (35, 88), (14, 93)], 10, body)              # back leg
-    limb([(48, 68), (60, 36)], 15, body)                        # torso
-    limb([(47, 68), (66, 81), (63, 104), (73, 106)], 10, body)  # front leg
-    limb([(60, 42), (74, 55), (86, 46)], 8, body)               # front arm
-    hx, hy, hr = 68, 21, 14
-    d.ellipse(P((hx - hr, hy - hr), (hx + hr, hy + hr)), fill=body)
-    limb([(55, 17), (40, 9), (24, 13)], 5, band)                 # headband tails
-    limb([(55, 19), (42, 24), (28, 31)], 5, band)
-    d.rectangle(P((hx - hr + 1, 15), (hx + hr - 1, 21)), fill=band)
-    return big
+    def dot(x, y, r, color):
+        (cx, cy), = P((x, y))
+        d.ellipse((cx - r * k, cy - r * k, cx + r * k, cy + r * k), fill=color)
+
+    orange, orange_dk = (255, 140, 38, 255), (224, 104, 24, 255)
+    dark, skin, band = (44, 44, 54, 255), (246, 196, 156, 255), VIOLET + (255,)
+
+    limb([(56, 21), (40, 12), (22, 15)], 5, band)                       # headband tails, behind
+    limb([(56, 24), (42, 28), (27, 36)], 5, band)
+    limb([(60, 41), (45, 50), (31, 47)], 8, orange_dk)                  # back arm
+    dot(29, 47, 4.2, skin)
+    limb([(48, 66), (37, 85), (19, 90)], 11, orange_dk)                 # back leg
+    limb([(19, 90), (10, 92)], 8, dark)                                 # back shoe
+    limb([(50, 66), (61, 38)], 17, orange)                              # torso
+    limb([(57, 36), (65, 35)], 6, dark)                                 # collar
+    limb([(50, 66), (68, 79), (65, 99)], 11, orange)                    # front leg
+    limb([(65, 101), (76, 104)], 8, dark)                               # front shoe
+    limb([(62, 42), (75, 54), (87, 46)], 8, orange)                     # front arm
+    dot(89, 45, 4.2, skin)
+    dot(70, 25, 12.5, skin)                                             # head
+    hair = [(83, 17), (82, 9), (76, 11), (75, 1), (68, 8), (62, 0), (60, 9), (51, 5), (54, 14),
+            (45, 15), (53, 21), (47, 27), (56, 29), (58, 35), (63, 28), (66, 20), (74, 18)]
+    d.polygon(P(*hair), fill=dark)                                      # spiky hair
+    d.polygon(P((58, 17), (83, 18), (83, 23), (58, 23)), fill=band)     # headband
+    dot(77, 26, 1.7, dark)                                              # eye
+
+    # Dark outline, then a white sticker edge around everything.
+    a = np.asarray(fig)[..., 3]
+    ring = lambda r: cv2.dilate(a, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))  # noqa: E731
+    o1, o2 = max(1, round(1.6 * k)), max(2, round(3.6 * k))
+    out = np.zeros((H, W, 4), np.uint8)
+    out[..., :3] = 255
+    out[..., 3] = ring(o2)
+    edge = Image.new("RGBA", (W, H), dark[:3] + (0,))
+    edge.putalpha(Image.fromarray(ring(o1)))
+    img = Image.fromarray(out)
+    img.alpha_composite(edge)
+    img.alpha_composite(fig)
+    return img
