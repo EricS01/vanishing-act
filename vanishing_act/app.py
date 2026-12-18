@@ -18,10 +18,11 @@ from mediapipe.tasks.python import BaseOptions, vision
 from .background import BackgroundModel, composite, vanish_mask
 from .sign import SignConfig, SignTrigger, analyze_hand, evaluate_sign
 from .smoke import SWAP_T, SmokePoof, poof_placement
+from . import ui
 
 MODELS = Path(__file__).resolve().parent.parent / "models"
 ANALYSIS_W = 640  # detection runs on a downscaled copy for speed
-WINDOW = "Vanishing Act (preview - Zoom does not see this overlay)"
+WINDOW = "Vanishing Act"
 
 HAND_EDGES = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11), (11, 12),
               (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)]
@@ -37,10 +38,13 @@ def parse_args(argv=None):
     ap.add_argument("--no-vcam", action="store_true", help="do not send to the virtual camera")
     ap.add_argument("--no-preview", action="store_true", help="no preview window")
     ap.add_argument("--track-camera", action="store_true", help="EXPERIMENTAL: follow small camera movements")
-    ap.add_argument("--static-bg", action="store_true",
-                    help="while vanished, show a still picture of the empty room instead of the live room")
+    ap.add_argument("--live-bg", action="store_true",
+                    help="while vanished, show the live room instead of a still picture of it")
+    ap.add_argument("--static-bg", action="store_true", help=argparse.SUPPRESS)  # the default now; kept for old commands
     ap.add_argument("--hold", type=float, default=0.35, help="seconds the sign must be held (default 0.35)")
-    ap.add_argument("--debug", action="store_true", help="start with the debug overlay on")
+    ap.add_argument("--dev", action="store_true",
+                    help="developer tools: D debug overlay, G lighting correction, S save diagnostics")
+    ap.add_argument("--debug", action="store_true", help="developer tools, with the debug overlay on from the start")
     ap.add_argument("--record", help="also save the output video to this .mp4 file")
     ap.add_argument("--max-seconds", type=float, help="stop after this long (for testing)")
     ap.add_argument("--toggle-at", type=float, nargs="*", default=[],
@@ -142,9 +146,17 @@ def open_vcam(w: int, h: int, fps: int):
     return cam
 
 
-def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool):
+USER_KEYS = (("V", "Vanish"), ("B", "Retake room"), ("F", "Still / live room"), ("M", "Mirror"),
+             ("H", "Hide tips"), ("Q", "Quit"))
+DEV_KEYS = (("D", "Debug"), ("G", "Light fix"), ("S", "Save diag"))
+
+
+def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool, toasts: ui.Toasts | None = None,
+                 t: float = 0.0):
     """Preview-only overlay. img is already mirrored when info['mirror'] is set."""
     h, w = img.shape[:2]
+    s = round(h / 720, 2)
+    m = round(20 * s)
     mirror = info["mirror"]
 
     def fx(x):
@@ -153,37 +165,50 @@ def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool):
     if debug:
         for pts in hands_px:
             for a, b in HAND_EDGES:
-                cv2.line(img, (int(fx(pts[a][0])), int(pts[a][1])), (int(fx(pts[b][0])), int(pts[b][1])), (0, 255, 255), 2)
+                cv2.line(img, (int(fx(pts[a][0])), int(pts[a][1])), (int(fx(pts[b][0])), int(pts[b][1])),
+                         (255, 255, 255), 2, cv2.LINE_AA)
             for i in (8, 12):
-                cv2.circle(img, (int(fx(pts[i][0])), int(pts[i][1])), 6, (0, 140, 255), -1)
+                cv2.circle(img, (int(fx(pts[i][0])), int(pts[i][1])), 6, (222, 82, 175), -1, cv2.LINE_AA)
 
-    lines = [
-        ("VANISHED" if info["vanished"] else "visible", (80, 220, 80) if info["vanished"] else (220, 220, 220)),
-        (f"background: {'static (still picture)' if info['static_bg'] else 'live'}", (220, 220, 220)),
-    ]
-    if not info["bg_ready"]:
-        lines.append((f"Background {info['coverage'] * 100:.0f}% - step out of frame for a moment (or shift side to side)",
-                      (60, 180, 255)))
+    chip = ui.status_chip(info["vanished"], info["static_bg"], s)
+    ui.blend(img, chip, m, m)
+    note = ui.preview_note(s)
+    ui.blend(img, note, w - m - note.shape[1], m + (chip.shape[0] - note.shape[0]) // 2)
+
     if debug:
+        lines = [f"hands {info['sign'].hands}   score {info['sign'].score:.2f}   {info['fps']:.0f} fps"]
         d = info["sign"].details
-        lines.append((f"hands {info['sign'].hands}  score {info['sign'].score:.2f}  fps {info['fps']:.0f}", (255, 255, 255)))
         if d:
-            lines.append((f"fingers out {d['extended']:.2f}{'' if d['extended_ok'] else ' X'}   "
-                          f"others curled {d['curled']:.2f}{'' if d['curled_ok'] else ' X'}", (255, 255, 255)))
-            lines.append((f"cross angle {d['angle']:.0f}{'' if d['angle_ok'] else ' X'}   "
-                          f"gap {d['gap']:.2f}{'' if d['crossing_ok'] else ' X'}", (255, 255, 255)))
-    lines.append(("keys: Q quit  V toggle  F static/live bg  B re-learn bg  D debug  M mirror  G light fix  S save diag", (190, 190, 190)))
+            lines.append(f"fingers out {d['extended']:.2f}{'' if d['extended_ok'] else '  ×'}    "
+                         f"others curled {d['curled']:.2f}{'' if d['curled_ok'] else '  ×'}")
+            lines.append(f"cross angle {d['angle']:.0f}°{'' if d['angle_ok'] else '  ×'}    "
+                         f"gap {d['gap']:.2f}{'' if d['crossing_ok'] else '  ×'}")
+        ui.blend(img, ui.text_panel(lines, s), m, m + chip.shape[0] + round(12 * s))
 
-    y = 34
-    for text, color in lines:
-        cv2.putText(img, text, (14, y), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 4, cv2.LINE_AA)
-        cv2.putText(img, text, (14, y), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2, cv2.LINE_AA)
-        y += 30
+    if not info["bg_ready"]:
+        card = ui.setup_card(int(info["coverage"] * 100), s)
+        ui.blend(img, card, (w - card.shape[1]) // 2, (h - card.shape[0]) // 2)
 
-    # Hold-progress bar while the sign is being held.
+    bottom = h - m
+    if info.get("show_hints", True):
+        hints = ui.key_hints(USER_KEYS + (DEV_KEYS if info.get("dev") else ()), s)
+    else:
+        hints = ui.key_hints((("H", "Show tips"),), s)
+    if hints.shape[1] > w - 2 * m:  # narrow window: just the essentials
+        hints = ui.key_hints((("V", "Vanish"), ("H", "Hide tips"), ("Q", "Quit")), s)
+    ui.blend(img, hints, (w - hints.shape[1]) // 2, bottom - hints.shape[0])
+    bottom -= hints.shape[0] + round(14 * s)
+
     p = info["hold_progress"]
     if p > 0:
-        cv2.rectangle(img, (14, h - 30), (14 + int((w - 28) * p), h - 14), (0, 200, 255), -1)
+        pill = ui.hold_pill(info["vanished"], int(min(p, 1.0) * 100), s)
+        ui.blend(img, pill, (w - pill.shape[1]) // 2, bottom - pill.shape[0])
+
+    if toasts is not None and toasts.text:
+        a = toasts.opacity(t)
+        if a > 0:
+            tp = ui.toast(toasts.text, s)
+            ui.blend(img, tp, (w - tp.shape[1]) // 2, m + chip.shape[0] + round(14 * s), a)
 
 
 def save_diagnostics(frame, out, person, bgm: BackgroundModel, vmask: np.ndarray, hands_px=()) -> Path:
@@ -253,9 +278,12 @@ def main(argv=None):
     poof: SmokePoof | None = None
     poof_start = 0.0
     swapped = True
+    dev = args.dev or args.debug
     debug = args.debug
     mirror = True
-    static_bg = args.static_bg
+    show_hints = True
+    toasts = ui.Toasts()
+    static_bg = not args.live_bg
     still: np.ndarray | None = None  # static mode: the picture Zoom sees while vanished, frozen at the vanish
     toggles = sorted(args.toggle_at)
     fps_ema = float(fps_out)
@@ -292,6 +320,7 @@ def main(argv=None):
             bgm.update(frame, person, t, hands=hands_px)
             if bgm.just_captured:
                 print("Background captured.")
+                toasts.show("Room learned. You're all set", t)
 
             fire = trigger.update(sign.ok, t)
             while toggles and t >= toggles[0]:
@@ -335,7 +364,8 @@ def main(argv=None):
                 draw_overlay(view, {
                     "mirror": mirror, "vanished": vanished, "bg_ready": bgm.has_ref, "coverage": bgm.coverage,
                     "static_bg": static_bg, "sign": sign, "fps": fps_ema, "hold_progress": trigger.progress(t),
-                }, hands_px, debug)
+                    "show_hints": show_hints, "dev": dev,
+                }, hands_px, debug, toasts, t)
                 cv2.imshow(WINDOW, view)
                 key = cv2.waitKey(1) & 0xFF
                 if key in (ord("q"), 27):
@@ -348,16 +378,22 @@ def main(argv=None):
                 elif key == ord("f"):
                     static_bg, still = not static_bg, None
                     print("Background while vanished:", "static (still picture)" if static_bg else "live")
-                elif key == ord("d"):
-                    debug = not debug
+                    toasts.show("Still room while you're vanished" if static_bg else "Live room while you're vanished", t)
                 elif key == ord("m"):
                     mirror = not mirror
-                elif key == ord("g"):
+                    toasts.show("Preview mirrored" if mirror else "Preview not mirrored", t)
+                elif key == ord("h"):
+                    show_hints = not show_hints
+                elif dev and key == ord("d"):
+                    debug = not debug
+                elif dev and key == ord("g"):
                     bgm.use_gain = not bgm.use_gain
                     print("Lighting correction", "ON" if bgm.use_gain else "OFF")
-                elif key == ord("s"):
+                    toasts.show(f"Lighting correction {'on' if bgm.use_gain else 'off'}", t)
+                elif dev and key == ord("s"):
                     vm = vanish_mask(person, W, hands_px)
                     print("Saved diagnostics to", save_diagnostics(frame, out, person, bgm, vm, hands_px))
+                    toasts.show("Diagnostics saved", t)
     except KeyboardInterrupt:
         pass
     finally:
