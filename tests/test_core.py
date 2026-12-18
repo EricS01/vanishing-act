@@ -357,17 +357,54 @@ def test_no_capture_from_camera_startup():
     assert err < 2, err
 
 
+def test_no_capture_while_walking_out():
+    """Walking out sweeps across the room, so every spot gets seen while part of you is still at the
+    frame edge, where the detector is only faintly sure. That must not count as the empty room: in
+    the real recording this captured a body part, and the person came straight back in."""
+    bgm = BackgroundModel(W, H)
+    t = 0.0
+
+    def step(cx, faint_edge=0):
+        nonlocal t
+        m = person_mask(cx)
+        det = m.copy()
+        if faint_edge:                     # right at the edge the detector is barely sure (below the
+            det[:, :faint_edge] *= 0.12    # level where learning stops, so the body gets learned)
+        bgm.update(with_person(room(), m), det, t)
+        t += 1 / 30
+
+    def dirty():
+        err = np.abs(bgm.ref - room().astype(np.float32)).max(2)
+        return float((err > 30).mean())
+
+    for _ in range(30):                    # sitting on the left, over the bottom-left corner
+        step(200)
+    for cx in range(200, -40, -20):        # walking out to the left...
+        step(cx, faint_edge=120 if cx < 120 else 0)
+    for _ in range(12):                    # ...pausing half out at the edge (0.4 s)...
+        step(-40, faint_edge=240)
+    for cx in range(-40, 680, 40):         # ...and straight back in
+        step(cx)
+    assert not bgm.has_ref or dirty() < 0.001, f"captured part of the person: {dirty():.3f} of the room wrong"
+    for _ in range(45):                    # now really out for 1.5 s
+        bgm.update(room(), np.zeros((H, W), np.float32), t)
+        t += 1 / 30
+    assert bgm.has_ref and dirty() < 0.001, dirty()
+
+
 def test_background_by_moving():
     """No empty frame ever: shifting left and right still completes the background."""
     bgm = BackgroundModel(W, H)
     t = 0.0
-    for cx in list(range(300, 1000, 20)) + list(range(1000, 300, -20)):
-        m = person_mask(cx)
+    sweep = list(range(300, 1000, 20)) + list(range(1000, 300, -20))
+    for i in range(len(sweep) * 3):        # up to ~7 s of shifting side to side
+        m = person_mask(sweep[i % len(sweep)])
         bgm.update(with_person(room(), m), m, t)
         t += 1 / 30
         if bgm.has_ref:
             break
-    print(f"coverage after moving: {bgm.coverage:.3f}, snapshot: {bgm.has_ref}")
+    print(f"coverage after moving: {bgm.coverage:.3f}, snapshot after {t:.1f} s: {bgm.has_ref}")
+    assert bgm.has_ref
     est = bgm.estimate()
     m = person_mask(640)
     err = np.abs(est - room().astype(np.float32))[m > 0.5].mean()
@@ -410,6 +447,7 @@ if __name__ == "__main__":
     test_cleans_arm_with_real_camera()
     test_raised_hand_resyncs_snapshot()
     test_no_capture_from_camera_startup()
+    test_no_capture_while_walking_out()
     test_background_by_moving()
     test_camera_tracking()
     print("ALL OK")

@@ -44,7 +44,8 @@ def parse_args(argv=None):
     ap.add_argument("--runner", help="PNG (transparent, facing right) for the running figure on the progress bars")
     ap.add_argument("--hold", type=float, default=0.35, help="seconds the sign must be held (default 0.35)")
     ap.add_argument("--dev", action="store_true",
-                    help="developer tools: D debug overlay, G lighting correction, S save diagnostics")
+                    help="developer tools: D debug overlay, G lighting correction, S save diagnostics, "
+                         "and a recording around each room capture (diagnostics/capture-*.npz)")
     ap.add_argument("--debug", action="store_true", help="developer tools, with the debug overlay on from the start")
     ap.add_argument("--record", help="also save the output video to this .mp4 file")
     ap.add_argument("--max-seconds", type=float, help="stop after this long (for testing)")
@@ -222,6 +223,42 @@ def draw_overlay(img, info: dict, hands_px: list[np.ndarray], debug: bool, toast
     draw_toast(m + chip.shape[0] + round(14 * s))
 
 
+class CaptureRecorder:
+    """--dev: saves the frames around each first room capture (before and after), so an early or
+    wrong capture can be looked at frame by frame. Written to diagnostics/capture-<time>.npz."""
+
+    BEFORE, AFTER = 60, 90
+
+    def __init__(self):
+        self.buf: list[tuple] = []
+        self.after = -1
+
+    def add(self, frame, person, n_hands: int, bgm: BackgroundModel, t: float) -> None:
+        small = cv2.resize(frame, (320, 180), interpolation=cv2.INTER_AREA)
+        p = cv2.resize(person, (320, 180), interpolation=cv2.INTER_AREA)
+        self.buf.append((small, (p * 255).astype(np.uint8), n_hands, bgm.n_captures, bgm.has_ref, t))
+        if bgm.just_captured and self.after < 0:
+            self.after = self.AFTER
+            self.ref = bgm.ref.copy()
+        elif self.after < 0:
+            self.buf = self.buf[-self.BEFORE:]
+        if self.after >= 0:
+            self.after -= 1
+            if self.after < 0:
+                self._write()
+
+    def _write(self) -> None:
+        d = Path(__file__).resolve().parent.parent / "diagnostics"
+        d.mkdir(parents=True, exist_ok=True)
+        path = d / f"capture-{time.strftime('%Y%m%d-%H%M%S')}.npz"
+        frames, persons, hands, caps, has_ref, ts = zip(*self.buf)
+        np.savez_compressed(path, frames=np.array(frames), persons=np.array(persons), hands=np.array(hands),
+                            captures=np.array(caps), has_ref=np.array(has_ref), t=np.array(ts),
+                            ref=np.clip(self.ref, 0, 255).astype(np.uint8))
+        print("Saved capture recording to", path)
+        self.buf = []
+
+
 def save_diagnostics(frame, out, person, bgm: BackgroundModel, vmask: np.ndarray, hands_px=()) -> Path:
     """Dump what the vanish fill is built from, plus brightness numbers, for troubleshooting."""
     d = Path(__file__).resolve().parent.parent / "diagnostics" / time.strftime("%Y%m%d-%H%M%S")
@@ -298,6 +335,7 @@ def main(argv=None):
     hud = True
     guide = True  # the getting-started guide, until the first vanish
     toasts = ui.Toasts()
+    recorder = CaptureRecorder() if dev else None
     static_bg = not args.live_bg
     still: np.ndarray | None = None  # static mode: the picture Zoom sees while vanished, frozen at the vanish
     toggles = sorted(args.toggle_at)
@@ -333,6 +371,8 @@ def main(argv=None):
 
             # Raised hands re-sync the snapshot around them (like B, just there), automatically.
             bgm.update(frame, person, t, hands=hands_px)
+            if recorder is not None:
+                recorder.add(frame, person, len(hands_px), bgm, t)
             if bgm.just_captured:
                 print("Background captured.")
                 toasts.show("Got your empty room. You're ready to vanish", t)
@@ -390,6 +430,8 @@ def main(argv=None):
                     toggles.insert(0, t)
                 elif key == ord("b"):
                     bgm.reset()
+                    if recorder is not None:
+                        recorder.after = -1
                     print("Background reset: step out of frame for a moment to re-capture it.")
                     toasts.show("Retaking your room: step out of view for a second", t)
                 elif key == ord("f"):
