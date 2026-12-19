@@ -7,7 +7,8 @@ Works with Zoom, Google Meet, Microsoft Teams, FaceTime, or anything else that l
 pick a camera. Everything runs on your own computer: no video is uploaded anywhere.
 
 **You don't need to know how to code.** Follow the steps below in order. Setup takes
-about 15 minutes, and you only do it once.
+about 10 minutes, and you only do it once. You don't need to install Python or anything
+else besides OBS: Vanishing Act downloads what it needs the first time you start it.
 
 ---
 
@@ -24,24 +25,14 @@ about 15 minutes, and you only do it once.
 
 ## Setup (one time only)
 
-### Step 1: Install Python
-
-Python is the free program that Vanishing Act runs on.
-
-1. Go to [python.org/downloads](https://www.python.org/downloads/) and click the yellow
-   **Download Python 3.…** button.
-2. Open the downloaded file and click through the installer (Continue, Agree, Install).
-
-> Already have Python 3.10 to 3.14? You can skip this step.
-
-### Step 2: Install OBS
+### Step 1: Install OBS
 
 OBS is a free app that creates the "virtual camera" your video call will use.
 
 1. Go to [obsproject.com](https://obsproject.com) and click **macOS** to download it.
 2. Open the downloaded file and drag **OBS** into your **Applications** folder.
 
-### Step 3: Turn on the OBS virtual camera
+### Step 2: Turn on the OBS virtual camera
 
 macOS blocks virtual cameras until you allow them. You do this once:
 
@@ -54,7 +45,7 @@ macOS blocks virtual cameras until you allow them. You do this once:
 
 You won't need to open OBS again. Vanishing Act uses its virtual camera by itself.
 
-### Step 4: Download Vanishing Act
+### Step 3: Download Vanishing Act
 
 1. At the top of this page, click the green **Code** button, then **Download ZIP**.
 2. Open your **Downloads** folder. If you see `vanishing-act-main.zip`, double-click it to unzip it.
@@ -63,20 +54,8 @@ You won't need to open OBS again. Vanishing Act uses its virtual camera by itsel
 > Tip: you can move this folder anywhere you like (for example, into Documents). Just
 > remember where it is.
 
-### Step 5: Run the setup
-
-This step uses **Terminal**, a built-in Mac app for typing commands. You won't need to type
-any commands yourself: you'll drag files into it.
-
-1. Open **Terminal**: press **⌘ Command + Space**, type `Terminal`, and press **Return**.
-2. Open the **vanishing-act-main** folder in Finder and drag the file **setup.sh** onto the
-   Terminal window. Its location appears in Terminal.
-3. Click on the Terminal window and press **Return**.
-4. Wait a few minutes while it downloads what it needs. When it's finished you'll see
-   **Setup done.**
-
-If you see **Setup stopped** instead, it tells you what's wrong. See
-[Troubleshooting](#troubleshooting) below.
+That's all the setup. Now [start the app](#start-the-app): the first start finishes the setup
+by itself.
 
 ---
 
@@ -84,10 +63,18 @@ If you see **Setup stopped** instead, it tells you what's wrong. See
 
 ### Start the app
 
-1. Open **Terminal** (⌘ Command + Space, type `Terminal`, Return).
-2. Drag the file **run.sh** from the vanishing-act-main folder onto the Terminal window, then
-   press **Return**.
-3. The first time, macOS asks whether **Terminal** may use the camera. Click **Allow**.
+This uses **Terminal**, a built-in Mac app for typing commands. You won't need to type
+any commands yourself: you'll drag a file into it.
+
+1. Open **Terminal**: press **⌘ Command + Space**, type `Terminal`, and press **Return**.
+2. Open the **vanishing-act-main** folder in Finder and drag the file **run.sh** onto the
+   Terminal window. Its location appears in Terminal.
+3. Click on the Terminal window and press **Return**.
+4. **The first time only**, it sets itself up: wait a few minutes while it downloads what it
+   needs (you need internet for this). When it's finished you'll see **Setup done**, and the
+   app starts. If you see **Setup stopped** instead, it tells you what's wrong: see
+   [Troubleshooting](#troubleshooting) below.
+5. The first time, macOS asks whether **Terminal** may use the camera. Click **Allow**.
    (If the app stops right after, just start it again.)
 
 A preview window opens showing what your call will see. The labels on top of it (your status,
@@ -146,7 +133,7 @@ back to your normal camera.
 
 ### Next time
 
-Just do [Start the app](#start-the-app) again. No setup needed.
+Just do [Start the app](#start-the-app) again. It starts right away, with no setup.
 
 ### Optional settings
 
@@ -175,13 +162,11 @@ and the setting, then press Return. For example `…/run.sh --live-bg`.
 
 ## Troubleshooting
 
-**Setup says Python is not installed.**
-Do [Step 1](#step-1-install-python), then close Terminal, open it again, and repeat Step 5.
-
 **Setup says it couldn't download or install something.**
-Check your internet connection and run Step 5 again. It picks up where it left off.
+Check your internet connection and [start the app](#start-the-app) again. Setup picks up where
+it left off.
 
-**"permission denied" when I drag in setup.sh or run.sh.**
+**"permission denied" when I drag in run.sh.**
 In Terminal, type `bash ` (with a space after it), drag the file in, and press Return.
 
 **"Could not open camera".**
@@ -189,7 +174,7 @@ Open **System Settings → Privacy & Security → Camera** and turn on **Termina
 Terminal (⌘ Command + Q), open it again, and start the app.
 
 **"Could not start the virtual camera".**
-Redo [Step 3](#step-3-turn-on-the-obs-virtual-camera). Make sure OBS itself is not running while you
+Redo [Step 2](#step-2-turn-on-the-obs-virtual-camera). Make sure OBS itself is not running while you
 use Vanishing Act. If it still doesn't work, restart your Mac once.
 
 **I don't see "OBS Virtual Camera" in my video app.**
@@ -204,8 +189,14 @@ triggers by accident (say, a peace sign for a photo), start with `--hold 1`.
 **My call shows the wrong room, or there are smudges where I was sitting.**
 Press **B**, then step out of view for a second so the app retakes your empty room.
 
-**"Vanishing Act is not set up yet".**
-Run [Step 5](#step-5-run-the-setup) first.
+---
+
+## Uninstall
+
+Delete the **vanishing-act-main** folder. Setup also put a private copy of Python (about 65 MB)
+in a hidden folder in your home folder: to remove it too, open Finder, press
+**⌘ Command + Shift + G**, type `~/.local/share/uv/python`, press Return and delete that
+folder. (Other apps built with the same installer tool, uv, may use it too.)
 
 ---
 

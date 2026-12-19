@@ -6,10 +6,16 @@ For people working on the code. The [README](../README.md) covers installing and
 laptop camera → hand sign + person detection → live background fill + disappearing effect → OBS Virtual Camera → your call
 ```
 
-Setup needs Python 3.10–3.14 (3.12 is the tested version; all dependencies also have 3.13 and
-3.14 wheels) on an Apple silicon Mac with macOS 15
-or newer: MediaPipe ships no Intel macOS wheel, and OpenCV's macOS wheels need macOS 15.
-`./setup.sh` uses `$PYTHON` if set, otherwise the first of python3.12, 3.13, 3.14, 3.11, 3.10 it finds.
+Runs on an Apple silicon Mac with macOS 15 or newer: MediaPipe ships no Intel macOS wheel, and
+OpenCV's macOS wheels need macOS 15.
+
+`./run.sh` runs `./setup.sh` by itself when `.venv` or the models are missing (or the venv's Python
+no longer starts). Setup uses [uv](https://docs.astral.sh/uv/): the one on your `PATH`, otherwise
+it downloads the latest release into `.tools/`. It creates `.venv` with uv's own Python 3.12 (the
+tested version; installed under `~/.local/share/uv/python`, never a system or Homebrew Python),
+installs `requirements.txt` with a cache in `.tools/cache` that it clears afterward, and downloads the
+two MediaPipe models into `models/`. To use your own Python 3.10–3.14 instead (all dependencies have
+wheels for these), delete `.venv` and run `PYTHON=/path/to/python3 ./setup.sh`.
 
 ## All options
 
