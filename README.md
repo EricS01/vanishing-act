@@ -213,3 +213,9 @@ Run [Step 5](#step-5-run-the-setup) first.
 
 Technical notes, every command-line option, and the test suite are in
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+---
+
+## License
+
+[MIT](LICENSE): free to use, change and share, including commercially. Keep the copyright notice.
