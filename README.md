@@ -7,8 +7,8 @@ Works with Zoom, Google Meet, Microsoft Teams, FaceTime, or anything else that l
 pick a camera. Everything runs on your own computer: no video is uploaded anywhere.
 
 **You don't need to know how to code.** Follow the steps below in order. Setup takes
-about 10 minutes, and you only do it once. You don't need to install Python or anything
-else besides OBS: Vanishing Act downloads what it needs the first time you start it.
+about 10 minutes, and you only do it once. The only other app you need is OBS: Vanishing Act
+downloads everything else the first time you start it.
 
 ---
 
@@ -79,17 +79,6 @@ by itself.
 
 ### Start the app
 
-**On Windows:**
-
-1. Open the **vanishing-act-main** folder and double-click **start-windows** (its type is
-   "Windows Batch File"). A black window opens: that's normal, leave it open.
-2. If a blue **"Windows protected your PC"** box appears, click **More info**, then **Run anyway**.
-   (It shows up because the file came from the internet; you only see it once.)
-3. **The first time only**, it sets itself up: wait a few minutes while it downloads what it
-   needs (you need internet for this). When it's finished you'll see **Setup done**, and the
-   app starts. If you see **Setup stopped** instead, it tells you what's wrong: see
-   [Troubleshooting](#troubleshooting) below.
-
 **On a Mac:**
 
 This uses **Terminal**, a built-in Mac app for typing commands. You won't need to type
@@ -99,12 +88,20 @@ any commands yourself: you'll drag a file into it.
 2. Open the **vanishing-act-main** folder in Finder and drag the file **run.sh** onto the
    Terminal window. Its location appears in Terminal.
 3. Click on the Terminal window and press **Return**.
-4. **The first time only**, it sets itself up: wait a few minutes while it downloads what it
-   needs (you need internet for this). When it's finished you'll see **Setup done**, and the
-   app starts. If you see **Setup stopped** instead, it tells you what's wrong: see
-   [Troubleshooting](#troubleshooting) below.
-5. The first time, macOS asks whether **Terminal** may use the camera. Click **Allow**.
+4. When the app first starts, macOS asks whether **Terminal** may use the camera. Click **Allow**.
    (If the app stops right after, just start it again.)
+
+**On Windows:**
+
+1. Open the **vanishing-act-main** folder and double-click **start-windows** (its type is
+   "Windows Batch File"). A black window opens: that's normal, leave it open.
+2. If a blue **"Windows protected your PC"** box appears, click **More info**, then **Run anyway**.
+   (It shows up because the file came from the internet; you only see it once.)
+
+**The first time only** (Mac and Windows), it sets itself up before starting: wait a few minutes while it
+downloads what it needs (you need internet for this). When it's finished you'll see
+**Setup done**, and the app starts. If you see **Setup stopped** instead, it tells you what's
+wrong: see [Troubleshooting](#troubleshooting) below. After that, it starts right away.
 
 A preview window opens showing what your call will see. The labels on top of it (your status,
 messages and keyboard tips) are only for you: the people on your call don't see them.
@@ -115,10 +112,6 @@ Before you vanish, the app needs one look at your room without you in it. When y
 **"Step out of view for a second"**, lean or step out of view until the bar fills up. (If
 that's awkward, slowly shift side to side instead.) You'll see **"Got your empty room. You're
 ready to vanish"** when it's done.
-
-Until your first vanish, a small guide at the bottom of the preview shows these two steps:
-capture your empty room, then make the sign. If the room changed or you moved your laptop,
-press **B** and step out of view again to retake it.
 
 ### Pick the camera in your video call
 
@@ -160,10 +153,6 @@ Click the preview window first, then press:
 Press **Q** in the preview window (or close the Terminal window, or on Windows the black window).
 Then switch your video call back to your normal camera.
 
-### Next time
-
-Just do [Start the app](#start-the-app) again. It starts right away, with no setup.
-
 ### Optional settings
 
 You can add a setting when you start the app:
@@ -188,8 +177,6 @@ You can add a setting when you start the app:
 - Keep your laptop or camera **still**. If you move it, press **B** and step out of view for a second.
 - A **steady, well-lit room** works best.
 - Avoid a **mirror** (or a shiny window) behind you: your reflection stays visible and confuses the app.
-- If something changes directly behind you while you're vanished, it may not show up until
-  you move. Press **B** to refresh.
 
 ---
 
