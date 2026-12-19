@@ -6,8 +6,9 @@ For people working on the code. The [README](../README.md) covers installing and
 laptop camera → hand sign + person detection → live background fill + disappearing effect → OBS Virtual Camera → your call
 ```
 
-Runs on an Apple silicon Mac with macOS 15 or newer: MediaPipe ships no Intel macOS wheel, and
-OpenCV's macOS wheels need macOS 15.
+Runs on an Apple silicon Mac with macOS 15 or newer (MediaPipe ships no Intel macOS wheel, and
+OpenCV's macOS wheels need macOS 15) and on x64 Windows 10 (1803+) or 11 (pyvirtualcam has no
+Windows on ARM wheel). Both use the OBS Virtual Camera through pyvirtualcam.
 
 `./run.sh` runs `./setup.sh` by itself when `.venv` or the models are missing (or the venv's Python
 no longer starts). Setup uses [uv](https://docs.astral.sh/uv/): the one on your `PATH`, otherwise
@@ -16,6 +17,13 @@ tested version; installed under `~/.local/share/uv/python`, never a system or Ho
 installs `requirements.txt` with a cache in `.tools/cache` that it clears afterward, and downloads the
 two MediaPipe models into `models/`. To use your own Python 3.10–3.14 instead (all dependencies have
 wheels for these), delete `.venv` and run `PYTHON=/path/to/python3 ./setup.sh`.
+
+On Windows, `start-windows.bat` and `setup-windows.bat` do the same (they need the `curl` and `tar`
+that ship with Windows 10 1803+; managed Python goes under `%APPDATA%\uv\python`). The `.bat`
+files are committed with CRLF line endings and marked `-text` in `.gitattributes`: cmd misparses
+labels in LF-only batch files. Windows-specific code: DirectShow camera capture (MJPG requested,
+Media Foundation as fallback), Segoe UI fonts in `ui.py`, and closing the preview with its X quits.
+Models are loaded from bytes rather than paths, since MediaPipe on Windows can fail on non-ASCII paths.
 
 ## All options
 
@@ -71,9 +79,12 @@ check with a **×** when it fails. Thresholds live in `SignConfig` in
 
 ## Testing
 
-Everything runs offline on synthetic data; no camera needed.
+Everything runs offline on synthetic data; no camera needed. GitHub Actions
+([.github/workflows/test.yml](../.github/workflows/test.yml)) runs the first-start flow and these tests
+on Windows and macOS for every pull request, and on Windows also starts the OBS virtual camera.
 
 ```bash
+.venv/bin/python tests/test_app_smoke.py   # whole app on a synthetic video: models, vanish, record (~5 s)
 .venv/bin/python tests/test_core.py        # sign detection, background model, raised hands (~1 min)
 .venv/bin/python tests/test_robustness.py  # five randomized scenes, hand features off vs on (~35 s)
 .venv/bin/python tests/scenes.py 24        # the full randomized batch (slow: ~20 s per scene)

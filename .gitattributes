@@ -1,0 +1,3 @@
+# Windows batch files need CRLF line endings: keep them exactly as committed.
+*.bat -text
+*.sh text eol=lf

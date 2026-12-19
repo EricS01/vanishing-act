@@ -14,11 +14,20 @@ else besides OBS: Vanishing Act downloads what it needs the first time you start
 
 ## What you need
 
+One of these:
+
 - A **Mac with Apple silicon** (M1, M2, M3, M4 or newer) running **macOS 15 Sequoia or newer**.
   Not sure? Click the Apple menu (top-left corner) → **About This Mac**: it should say "Chip: Apple M…" and
   "macOS Sequoia" (or a later version).
-  Windows, Linux and older Intel Macs are not supported yet.
-- A camera (the one built into your Mac is fine).
+- A **Windows 10 or 11 PC** with an Intel or AMD processor (most Windows PCs).
+  Not sure? Open **Settings → System → About**: "System type" should say **x64-based processor**.
+  Windows on ARM (for example Snapdragon laptops) is not supported.
+
+Older Intel Macs and Linux are not supported yet.
+
+You also need:
+
+- A camera (the one built into your laptop is fine).
 - An internet connection for setup. After that, the app works offline.
 
 ---
@@ -29,10 +38,13 @@ else besides OBS: Vanishing Act downloads what it needs the first time you start
 
 OBS is a free app that creates the "virtual camera" your video call will use.
 
-1. Go to [obsproject.com](https://obsproject.com) and click **macOS** to download it.
-2. Open the downloaded file and drag **OBS** into your **Applications** folder.
+- **Mac:** go to [obsproject.com](https://obsproject.com) and click **macOS** to download it. Open the
+  downloaded file and drag **OBS** into your **Applications** folder.
+- **Windows:** go to [obsproject.com](https://obsproject.com) and click **Windows** to download it. Open
+  the downloaded file and click through the installer (Next, I Agree, Install). This also sets up the
+  virtual camera, so **skip Step 2**.
 
-### Step 2: Turn on the OBS virtual camera
+### Step 2: Turn on the OBS virtual camera (Mac only)
 
 macOS blocks virtual cameras until you allow them. You do this once:
 
@@ -48,7 +60,11 @@ You won't need to open OBS again. Vanishing Act uses its virtual camera by itsel
 ### Step 3: Download Vanishing Act
 
 1. At the top of this page, click the green **Code** button, then **Download ZIP**.
-2. Open your **Downloads** folder. If you see `vanishing-act-main.zip`, double-click it to unzip it.
+2. Open your **Downloads** folder and unzip `vanishing-act-main.zip`:
+   - **Mac:** double-click it (if you don't see it, it was already unzipped for you).
+   - **Windows:** right-click it and choose **Extract All…**, then **Extract**. (Just double-clicking
+     only looks inside the zip, and the app won't run from there.)
+
    You should now have a folder called **vanishing-act-main**.
 
 > Tip: you can move this folder anywhere you like (for example, into Documents). Just
@@ -62,6 +78,19 @@ by itself.
 ## Using Vanishing Act
 
 ### Start the app
+
+**On Windows:**
+
+1. Open the **vanishing-act-main** folder and double-click **start-windows** (its type is
+   "Windows Batch File"). A black window opens: that's normal, leave it open.
+2. If a blue **"Windows protected your PC"** box appears, click **More info**, then **Run anyway**.
+   (It shows up because the file came from the internet; you only see it once.)
+3. **The first time only**, it sets itself up: wait a few minutes while it downloads what it
+   needs (you need internet for this). When it's finished you'll see **Setup done**, and the
+   app starts. If you see **Setup stopped** instead, it tells you what's wrong: see
+   [Troubleshooting](#troubleshooting) below.
+
+**On a Mac:**
 
 This uses **Terminal**, a built-in Mac app for typing commands. You won't need to type
 any commands yourself: you'll drag a file into it.
@@ -128,8 +157,8 @@ Click the preview window first, then press:
 
 ### Stop the app
 
-Press **Q** in the preview window (or close the Terminal window). Then switch your video call
-back to your normal camera.
+Press **Q** in the preview window (or close the Terminal window, or on Windows the black window).
+Then switch your video call back to your normal camera.
 
 ### Next time
 
@@ -137,8 +166,12 @@ Just do [Start the app](#start-the-app) again. It starts right away, with no set
 
 ### Optional settings
 
-You can add a setting when you start the app: drag **run.sh** onto Terminal, type a space
-and the setting, then press Return. For example `…/run.sh --live-bg`.
+You can add a setting when you start the app:
+
+- **Mac:** drag **run.sh** onto Terminal, type a space and the setting, then press Return. For example
+  `…/run.sh --live-bg`.
+- **Windows:** in the **vanishing-act-main** folder, click the address bar at the top, type `cmd` and
+  press Enter. In the black window that opens, type `start-windows --live-bg` and press Enter.
 
 | Setting | What it does |
 | --- | --- |
@@ -166,16 +199,30 @@ and the setting, then press Return. For example `…/run.sh --live-bg`.
 Check your internet connection and [start the app](#start-the-app) again. Setup picks up where
 it left off.
 
-**"permission denied" when I drag in run.sh.**
+**"permission denied" when I drag in run.sh (Mac).**
 In Terminal, type `bash ` (with a space after it), drag the file in, and press Return.
 
+**"Unzip the folder first" (Windows).**
+You're running it from inside the zip. Go back to [Step 3](#step-3-download-vanishing-act)
+and use **Extract All…**, then double-click **start-windows** in the extracted folder.
+
 **"Could not open camera".**
-Open **System Settings → Privacy & Security → Camera** and turn on **Terminal**. Then quit
-Terminal (⌘ Command + Q), open it again, and start the app.
+- **Mac:** open **System Settings → Privacy & Security → Camera** and turn on **Terminal**. Then quit
+  Terminal (⌘ Command + Q), open it again, and start the app.
+- **Windows:** open **Settings → Privacy & security → Camera** and turn on both **Camera access** and
+  **Let desktop apps access your camera**. Also close any other app that's using the camera, then
+  start the app again.
+
+**The preview shows the wrong camera, a black picture, or the OBS logo.**
+The app picked another camera (on Windows, sometimes the OBS Virtual Camera itself). Start it with
+the setting `--camera 1` (see [Optional settings](#optional-settings)); if that's not it, try `--camera 2`.
 
 **"Could not start the virtual camera".**
-Redo [Step 2](#step-2-turn-on-the-obs-virtual-camera). Make sure OBS itself is not running while you
-use Vanishing Act. If it still doesn't work, restart your Mac once.
+- **Mac:** redo [Step 2](#step-2-turn-on-the-obs-virtual-camera-mac-only).
+- **Windows:** open OBS once, click **Start Virtual Camera**, then **Stop Virtual Camera**, and quit OBS.
+
+Make sure OBS itself is not running while you use Vanishing Act. If it still doesn't work, restart
+your computer once.
 
 **I don't see "OBS Virtual Camera" in my video app.**
 Start Vanishing Act first, then quit and reopen your video app so it notices the new camera.
@@ -194,9 +241,13 @@ Press **B**, then step out of view for a second so the app retakes your empty ro
 ## Uninstall
 
 Delete the **vanishing-act-main** folder. Setup also put a private copy of Python (about 65 MB)
-in a hidden folder in your home folder: to remove it too, open Finder, press
-**⌘ Command + Shift + G**, type `~/.local/share/uv/python`, press Return and delete that
-folder. (Other apps built with the same installer tool, uv, may use it too.)
+in a hidden folder. To remove it too (other apps built with the same installer tool, uv, may
+use it):
+
+- **Mac:** open Finder, press **⌘ Command + Shift + G**, type `~/.local/share/uv/python`, press
+  Return and delete that folder.
+- **Windows:** press **Windows key + R**, type `%APPDATA%\uv\python`, press Enter and delete what's
+  inside.
 
 ---
 

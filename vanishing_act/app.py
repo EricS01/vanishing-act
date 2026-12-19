@@ -23,6 +23,8 @@ from . import ui
 MODELS = Path(__file__).resolve().parent.parent / "models"
 ANALYSIS_W = 640  # detection runs on a downscaled copy for speed
 WINDOW = "Vanishing Act"
+WINDOWS = sys.platform == "win32"
+MAC = sys.platform == "darwin"
 
 HAND_EDGES = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11), (11, 12),
               (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)]
@@ -62,7 +64,7 @@ class Detectors:
         self.hands_result = None
         self.hands_ts = -1
         hands_opts = vision.HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(MODELS / "hand_landmarker.task")),
+            base_options=BaseOptions(model_asset_buffer=(MODELS / "hand_landmarker.task").read_bytes()),
             running_mode=vision.RunningMode.VIDEO if sync_hands else vision.RunningMode.LIVE_STREAM,
             result_callback=None if sync_hands else self._on_hands,
             num_hands=2,
@@ -72,7 +74,7 @@ class Detectors:
         )
         self.hands = vision.HandLandmarker.create_from_options(hands_opts)
         seg_opts = vision.ImageSegmenterOptions(
-            base_options=BaseOptions(model_asset_path=str(MODELS / "selfie_segmenter.tflite")),
+            base_options=BaseOptions(model_asset_buffer=(MODELS / "selfie_segmenter.tflite").read_bytes()),
             running_mode=vision.RunningMode.VIDEO,
             output_confidence_masks=True,
         )
@@ -112,19 +114,59 @@ class Detectors:
         self.seg.close()
 
 
+CAMERA_HELP = (
+    "Check Settings > Privacy & security > Camera: 'Camera access' and 'Let desktop apps access your camera'\n"
+    "must be on, and close other apps that use the camera. To try another camera, add --camera 1."
+    if WINDOWS else
+    "Check System Settings > Privacy & Security > Camera for the app you launched this from (e.g. Terminal)."
+)
+
+
+def _open_camera(index: int, api: int, args):
+    cap = cv2.VideoCapture(index, api)
+    if not cap.isOpened():
+        return cap
+    if api == getattr(cv2, "CAP_DSHOW", None):
+        # Most webcams only give 720p at full frame rate as MJPG over DirectShow.
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, args.height)
+    cap.set(cv2.CAP_PROP_FPS, args.fps)
+    return cap
+
+
 def open_source(args):
     if args.input:
         cap = cv2.VideoCapture(args.input)
+    elif MAC:
+        cap = _open_camera(args.camera, cv2.CAP_AVFOUNDATION, args)
+    elif WINDOWS:
+        # DirectShow opens quickly; Media Foundation (OpenCV's default) can take many seconds. Fall back to it.
+        cap = _open_camera(args.camera, cv2.CAP_DSHOW, args)
+        if not cap.isOpened():
+            cap = _open_camera(args.camera, cv2.CAP_MSMF, args)
     else:
-        cap = cv2.VideoCapture(args.camera, cv2.CAP_AVFOUNDATION if sys.platform == "darwin" else cv2.CAP_ANY)
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, args.height)
-        cap.set(cv2.CAP_PROP_FPS, args.fps)
+        cap = _open_camera(args.camera, cv2.CAP_ANY, args)
     if not cap.isOpened():
-        src = args.input or f"camera {args.camera}"
-        sys.exit(f"Could not open {src}. On macOS, check System Settings > Privacy & Security > Camera "
-                 f"for the app you launched this from (e.g. Terminal).")
+        if args.input:
+            sys.exit(f"Could not open {args.input}.")
+        sys.exit(f"Could not open camera {args.camera}. {CAMERA_HELP}")
     return cap
+
+
+VCAM_HELP_MAC = (
+    "Fixes on macOS:\n"
+    "  1. Open OBS once, click 'Start Virtual Camera', approve it in System Settings >\n"
+    "     General > Login Items & Extensions > Camera Extensions, then click 'Stop Virtual Camera'\n"
+    "     and quit OBS.\n"
+    "  2. Make sure OBS's own virtual camera is not running while this app runs.\n"
+)
+VCAM_HELP_WINDOWS = (
+    "Fixes on Windows:\n"
+    "  1. Install OBS from https://obsproject.com (it includes the virtual camera).\n"
+    "  2. Open OBS once, click 'Start Virtual Camera', then 'Stop Virtual Camera', and quit OBS.\n"
+    "  3. Make sure OBS's own virtual camera is not running while this app runs.\n"
+)
 
 
 def open_vcam(w: int, h: int, fps: int):
@@ -136,12 +178,8 @@ def open_vcam(w: int, h: int, fps: int):
         sys.exit(
             "Could not start the virtual camera:\n"
             f"  {e}\n\n"
-            "Fixes on macOS:\n"
-            "  1. Open OBS once, click 'Start Virtual Camera', approve it in System Settings >\n"
-            "     General > Login Items & Extensions > Camera Extensions, then click 'Stop Virtual Camera'\n"
-            "     and quit OBS.\n"
-            "  2. Make sure OBS's own virtual camera is not running while this app runs.\n"
-            "Or run with --no-vcam to just see the preview."
+            + (VCAM_HELP_WINDOWS if WINDOWS else VCAM_HELP_MAC)
+            + "Or run with --no-vcam to just see the preview."
         )
     print(f"Virtual camera started: {cam.device}  (pick it as your camera in Zoom)")
     return cam
@@ -304,7 +342,8 @@ def main(argv=None):
     cap = open_source(args)
     ok, frame = cap.read()
     if not ok:
-        sys.exit("Camera opened but returned no frames. If macOS just asked for camera access, allow it and run again.")
+        sys.exit("Camera opened but returned no frames. If you were just asked for camera access, allow it and run "
+                 f"again. Otherwise: {CAMERA_HELP}")
     H, W = frame.shape[:2]
     fps_src = cap.get(cv2.CAP_PROP_FPS) or args.fps
     fps_out = int(round(min(max(fps_src, 10), 60)))
@@ -422,6 +461,9 @@ def main(argv=None):
                 cv2.imshow(WINDOW, view)
                 key = cv2.waitKey(1) & 0xFF
                 if key in (ord("q"), 27):
+                    break
+                # On Windows, closing the window with its X would otherwise just reopen it on the next frame.
+                if WINDOWS and cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
                     break
                 if key == ord("v") and poof is None:
                     toggles.insert(0, t)

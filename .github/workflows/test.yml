@@ -1,0 +1,43 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: First start (runs setup, then the app's --help)
+        shell: cmd
+        run: start-windows.bat --help
+      - name: Second start skips setup
+        shell: cmd
+        run: |
+          call start-windows.bat --help > second.txt || exit /b 1
+          findstr /c:"Setup done" second.txt && exit /b 1
+          exit /b 0
+      - name: Tests
+        shell: cmd
+        run: |
+          .venv\Scripts\python.exe tests\test_app_smoke.py || exit /b 1
+          .venv\Scripts\python.exe tests\test_core.py || exit /b 1
+      - name: Install OBS
+        run: choco install obs-studio -y --no-progress
+      - name: Virtual camera
+        shell: cmd
+        run: .venv\Scripts\python.exe -c "import numpy as np, pyvirtualcam as v; c = v.Camera(width=640, height=360, fps=15, fmt=v.PixelFormat.BGR); [c.send(np.zeros((360, 640, 3), np.uint8)) for _ in range(15)]; print('virtual camera ok:', c.device); c.close()"
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: First start (runs setup, then the app's --help)
+        run: bash run.sh --help
+      - name: Tests
+        run: |
+          .venv/bin/python tests/test_app_smoke.py
+          .venv/bin/python tests/test_core.py
