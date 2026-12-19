@@ -1,12 +1,8 @@
-"""Cross hand sign detection (index+middle fingers of both hands crossed in a +) from MediaPipe hand landmarks.
+"""Peace sign detection (index + middle fingers up in a V) from MediaPipe hand landmarks.
 
-The sign: each hand points its index + middle fingers out together (ring and
-pinky curled), and the two "blades" cross each other at roughly a right angle,
-forming a "+".
-
-When the hands cross, the back hand is partly hidden, so MediaPipe guesses
-some of its landmarks. The checks below are deliberately lenient and produce
-soft scores so one bad landmark does not break detection.
+The sign, with either hand: index and middle fingers straight and spread into a V, ring and
+pinky folded, pointing roughly up. The checks produce soft scores, so one wobbly landmark
+does not break detection; the trigger then needs the sign held for a moment.
 """
 
 from __future__ import annotations
@@ -23,18 +19,19 @@ PINKY = (17, 18, 19, 20)
 
 @dataclass
 class SignConfig:
-    min_cross_angle: float = 50.0     # degrees away from parallel (90 = a perfect "+")
-    max_cross_gap: float = 0.55       # max distance between the two blades, in hand sizes
-    min_extended: float = 0.55        # index/middle "straightness" score needed on both hands
-    min_curled: float = 0.35          # average ring/pinky curl score over both hands
+    min_extended: float = 0.55   # index/middle "straightness" score needed
+    min_curled: float = 0.45     # ring/pinky curl score needed (one hand: a bit stricter than two)
+    min_spread: float = 12.0     # degrees between index and middle: a V, not two fingers together...
+    max_spread: float = 75.0     # ...nor fingers splayed sideways
+    max_tilt: float = 60.0       # degrees the V may lean away from straight up
 
 
 @dataclass
 class HandShape:
     extended: float      # 0..1, how clearly index+middle are straight and out
     curled: float        # 0..1, how clearly ring+pinky are folded
-    base: np.ndarray     # 2D point between index and middle knuckles (pixels)
-    tip: np.ndarray      # 2D point between index and middle fingertips (pixels)
+    spread: float        # degrees between the index and middle fingers
+    tilt: float          # degrees the V leans away from straight up (image up)
     size: float          # wrist to middle knuckle distance (pixels)
 
 
@@ -78,6 +75,13 @@ def _finger_curl(p: np.ndarray, finger: tuple[int, int, int, int]) -> float:
     return max(_ramp(bend, 50.0, 120.0), _ramp(reach, 1.15, 0.9))
 
 
+def _angle_deg(u: np.ndarray, v: np.ndarray) -> float:
+    n = np.linalg.norm(u) * np.linalg.norm(v)
+    if n < 1e-6:
+        return 180.0
+    return float(np.degrees(np.arccos(np.clip(np.dot(u, v) / n, -1.0, 1.0))))
+
+
 def analyze_hand(landmarks, width: int, height: int) -> HandShape:
     """landmarks: sequence of 21 objects with .x .y .z (normalized, MediaPipe style)."""
     # 3D points in pixel-ish units (MediaPipe z uses roughly the same scale as x).
@@ -85,73 +89,49 @@ def analyze_hand(landmarks, width: int, height: int) -> HandShape:
     p2 = p3[:, :2]
     extended = min(_finger_straightness(p3, INDEX), _finger_straightness(p3, MIDDLE))
     curled = 0.5 * (_finger_curl(p3, RING) + _finger_curl(p3, PINKY))
-    base = 0.5 * (p2[INDEX[0]] + p2[MIDDLE[0]])
-    tip = 0.5 * (p2[INDEX[3]] + p2[MIDDLE[3]])
+    index_dir = p2[INDEX[3]] - p2[INDEX[0]]
+    middle_dir = p2[MIDDLE[3]] - p2[MIDDLE[0]]
+    spread = _angle_deg(index_dir, middle_dir)
+    v_dir = index_dir / max(np.linalg.norm(index_dir), 1e-6) + middle_dir / max(np.linalg.norm(middle_dir), 1e-6)
+    tilt = _angle_deg(v_dir, np.array([0.0, -1.0]))
     size = float(np.linalg.norm(p2[MIDDLE[0]] - p2[WRIST]))
-    return HandShape(extended, curled, base, tip, max(size, 1.0))
+    return HandShape(extended, curled, spread, tilt, max(size, 1.0))
 
 
-def _segment_distance(a0, a1, b0, b1) -> float:
-    """Shortest distance between 2D segments a0-a1 and b0-b1."""
-
-    def cross(o, a, b):
-        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-
-    d1, d2 = cross(b0, b1, a0), cross(b0, b1, a1)
-    d3, d4 = cross(a0, a1, b0), cross(a0, a1, b1)
-    if (d1 * d2 < 0) and (d3 * d4 < 0):
-        return 0.0  # proper intersection
-
-    def point_seg(p, s0, s1):
-        v = s1 - s0
-        t = np.clip(np.dot(p - s0, v) / max(np.dot(v, v), 1e-6), 0.0, 1.0)
-        return float(np.linalg.norm(p - (s0 + t * v)))
-
-    return min(point_seg(a0, b0, b1), point_seg(a1, b0, b1), point_seg(b0, a0, a1), point_seg(b1, a0, a1))
+def _check(h: HandShape, cfg: SignConfig) -> tuple[dict, float]:
+    checks = {
+        "extended": h.extended >= cfg.min_extended,
+        "curled": h.curled >= cfg.min_curled,
+        "spread": cfg.min_spread <= h.spread <= cfg.max_spread,
+        "upright": h.tilt <= cfg.max_tilt,
+    }
+    score = float(np.mean([
+        _ramp(h.extended, 0.0, cfg.min_extended),
+        _ramp(h.curled, 0.0, cfg.min_curled),
+        min(_ramp(h.spread, 0.0, cfg.min_spread), _ramp(h.spread, cfg.max_spread * 1.5, cfg.max_spread)),
+        _ramp(h.tilt, 180.0, cfg.max_tilt),
+    ]))
+    return checks, score
 
 
 def evaluate_sign(hands: list[HandShape], cfg: SignConfig | None = None) -> SignResult:
+    """The sign counts if either hand makes it; details describe the closest hand."""
     cfg = cfg or SignConfig()
     res = SignResult(hands=len(hands))
-    if len(hands) < 2:
+    best = None
+    for h in hands:
+        checks, score = _check(h, cfg)
+        ok = all(checks.values())
+        if best is None or (ok, score) > (best[0], best[1]):
+            best = (ok, score, checks, h)
+    if best is None:
         return res
-    a, b = hands[0], hands[1]
-
-    va, vb = a.tip - a.base, b.tip - b.base
-    na, nb = np.linalg.norm(va), np.linalg.norm(vb)
-    if na < 1e-3 or nb < 1e-3:
-        return res
-    # Angle away from parallel, 0..90 (direction of each blade does not matter for a "+").
-    perp = float(np.degrees(np.arccos(np.clip(abs(np.dot(va, vb)) / (na * nb), 0.0, 1.0))))
-
-    hand_size = 0.5 * (a.size + b.size)
-    # Extend each blade backwards a little: the crossing point often sits at the knuckles.
-    a0, b0 = a.base - 0.35 * va, b.base - 0.35 * vb
-    gap = _segment_distance(a0, a.tip, b0, b.tip) / hand_size
-
-    extended = min(a.extended, b.extended)
-    curled = 0.5 * (a.curled + b.curled)
-
-    checks = {
-        "extended": extended >= cfg.min_extended,
-        "curled": curled >= cfg.min_curled,
-        "angle": perp >= cfg.min_cross_angle,
-        "crossing": gap <= cfg.max_cross_gap,
-    }
-    res.ok = all(checks.values())
-    res.score = float(
-        np.mean([
-            _ramp(extended, 0.0, cfg.min_extended),
-            _ramp(curled, 0.0, cfg.min_curled),
-            _ramp(perp, 0.0, cfg.min_cross_angle),
-            _ramp(gap, cfg.max_cross_gap * 2, cfg.max_cross_gap),
-        ])
-    )
+    res.ok, res.score, checks, h = best
     res.details = {
-        "extended": round(extended, 2),
-        "curled": round(curled, 2),
-        "angle": round(perp, 1),
-        "gap": round(gap, 2),
+        "extended": round(h.extended, 2),
+        "curled": round(h.curled, 2),
+        "spread": round(h.spread, 1),
+        "tilt": round(h.tilt, 1),
         **{f"{k}_ok": v for k, v in checks.items()},
     }
     return res
