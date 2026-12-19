@@ -1,5 +1,6 @@
-# Local environment and downloaded models (./setup.sh recreates them)
+# Local environment, installer tool and downloaded models (./setup.sh recreates them)
 .venv/
+.tools/
 models/
 __pycache__/
 *.pyc
