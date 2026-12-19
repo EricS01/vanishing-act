@@ -7,7 +7,10 @@ the frame, so a typical frame costs about a millisecond.
 
 from __future__ import annotations
 
+import os
+import sys
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -25,11 +28,21 @@ TRACK = (72, 72, 78)
 
 FONT_FILES = ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/HelveticaNeue.ttc",
               "/System/Library/Fonts/Helvetica.ttc"]
+# Windows: Segoe UI comes as one file per weight (there is no Medium; Regular stands in).
+WINDOWS_FONTS = {"Regular": "segoeui.ttf", "Medium": "segoeui.ttf", "Semibold": "seguisb.ttf", "Bold": "segoeuib.ttf"}
+
+
+def _font_files(weight: str) -> list[str]:
+    if sys.platform == "win32":
+        fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+        return [str(fonts / WINDOWS_FONTS.get(weight, "segoeui.ttf")), str(fonts / "segoeui.ttf"),
+                str(fonts / "arial.ttf")]
+    return FONT_FILES
 
 
 @lru_cache(maxsize=32)
 def font(size: int, weight: str = "Regular") -> ImageFont.FreeTypeFont:
-    for path in FONT_FILES:
+    for path in _font_files(weight):
         try:
             f = ImageFont.truetype(path, size)
         except OSError:
