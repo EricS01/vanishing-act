@@ -43,7 +43,7 @@ def parse_args(argv=None):
     ap.add_argument("--live-bg", action="store_true",
                     help="while vanished, show the live room instead of a still picture of it")
     ap.add_argument("--static-bg", action="store_true", help=argparse.SUPPRESS)  # the default now; kept for old commands
-    ap.add_argument("--hold", type=float, default=0.5, help="seconds the sign must be held (default 0.5)")
+    ap.add_argument("--hold", type=float, default=0.3, help="seconds the sign must be held (default 0.3)")
     ap.add_argument("--dev", action="store_true",
                     help="developer tools: D debug overlay, G lighting correction, S save diagnostics, "
                          "and a recording around each room capture (diagnostics/capture-*.npz)")
