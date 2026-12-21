@@ -127,7 +127,7 @@ Also turn **off** your video app's own background blur or virtual background.
 ### Vanish and come back
 
 **The sign:** hold up a **peace sign** with either hand: index and middle fingers up in a V,
-ring and pinky fingers folded down. Keep it there for about half a second, while the
+ring and pinky fingers folded down. Keep it there for about a third of a second, while the
 **"Vanishing…"** bar fills up. **Poof**, you're gone.
 
 To come back, lower your hand and make the peace sign again.

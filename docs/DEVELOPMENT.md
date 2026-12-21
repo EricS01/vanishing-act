@@ -32,7 +32,7 @@ Models are loaded from bytes rather than paths, since MediaPipe on Windows can f
 | `--dev` | developer keys in the preview: **D** debug overlay, **G** lighting correction on/off, **S** save diagnostics; also records the frames around each room capture to `diagnostics/capture-*.npz` |
 | `--debug` | same as `--dev`, with the debug overlay on from the start |
 | `--live-bg` | while vanished, show the live room instead of the default still picture (`--static-bg` is accepted and ignored) |
-| `--hold 1` | require holding the sign longer (fewer accidental triggers; default 0.5) |
+| `--hold 1` | require holding the sign longer (fewer accidental triggers; default 0.3) |
 | `--no-vcam` | preview only, no virtual camera |
 | `--no-preview` | no preview window |
 | `--camera 1` | use a different camera |
