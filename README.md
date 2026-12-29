@@ -248,3 +248,5 @@ Technical notes, every command-line option, and the test suite are in
 ## License
 
 [MIT](LICENSE): free to use, change and share, including commercially. Keep the copyright notice.
+
+Made by [Eric Samuel](https://ericsamuel.dev). If you vanish from a call, a star would make my day.
